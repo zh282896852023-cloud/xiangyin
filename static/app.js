@@ -21,6 +21,65 @@ document.addEventListener("DOMContentLoaded", () => {
     let audioPending = false;
     let textPending = false;
 
+    const historyKey = "meyeh-conversions-v1";
+    const historyList = document.getElementById("history-list");
+    const historyEmpty = document.getElementById("history-empty");
+    const clearHistory = document.getElementById("clear-history");
+    const waveform = document.getElementById("waveform");
+    let history = [];
+    try {
+        const saved = JSON.parse(localStorage.getItem(historyKey));
+        if (Array.isArray(saved)) {
+            history = saved.filter((item) => item &&
+                typeof item.direction === "string" &&
+                typeof item.result === "string").slice(0, 10);
+        }
+    } catch {
+        // 转换仍可使用，历史仅在当前页面有效。
+    }
+
+    function renderHistory() {
+        historyList.replaceChildren();
+        for (const item of history) {
+            const row = document.createElement("li");
+            const heading = document.createElement("strong");
+            const result = document.createElement("p");
+            heading.textContent = item.direction;
+            result.textContent = item.result;
+            row.append(heading, result);
+            historyList.append(row);
+        }
+        historyEmpty.hidden = history.length > 0;
+        clearHistory.hidden = history.length === 0;
+    }
+
+    function saveHistory() {
+        try {
+            localStorage.setItem(historyKey, JSON.stringify(history));
+        } catch {
+            // 保留当前页面内的历史。
+        }
+        renderHistory();
+    }
+
+    function remember(direction, result) {
+        history = [{ direction, result }, ...history].slice(0, 10);
+        saveHistory();
+    }
+
+    clearHistory.addEventListener("click", () => {
+        if (!window.confirm("清除此浏览器中的转换历史？")) return;
+        history = [];
+        saveHistory();
+        document.getElementById("history").focus();
+    });
+    renderHistory();
+
+    resultAudio.addEventListener("playing", () => waveform.classList.add("playing"));
+    for (const event of ["pause", "ended", "waiting", "emptied", "error"]) {
+        resultAudio.addEventListener(event, () => waveform.classList.remove("playing"));
+    }
+
     async function post(url, options) {
         const response = await fetch(url, { method: "POST", ...options });
         const data = await response.json().catch(() => null);
@@ -30,23 +89,18 @@ document.addEventListener("DOMContentLoaded", () => {
         return data;
     }
 
-    // 切换粤语转普通话
-    tabCantonese.addEventListener("click", () => {
-        tabCantonese.classList.add("active");
-        tabMandarin.classList.remove("active");
+    function showDirection(cantonese) {
+        tabCantonese.classList.toggle("active", cantonese);
+        tabMandarin.classList.toggle("active", !cantonese);
+        tabCantonese.setAttribute("aria-pressed", String(cantonese));
+        tabMandarin.setAttribute("aria-pressed", String(!cantonese));
+        panelCantonese.hidden = !cantonese;
+        panelMandarin.hidden = cantonese;
+        if (!cantonese) resultAudio.pause();
+    }
 
-        panelCantonese.hidden = false;
-        panelMandarin.hidden = true;
-    });
-
-    // 切换普通话转粤语
-    tabMandarin.addEventListener("click", () => {
-        tabMandarin.classList.add("active");
-        tabCantonese.classList.remove("active");
-
-        panelMandarin.hidden = false;
-        panelCantonese.hidden = true;
-    });
+    tabCantonese.addEventListener("click", () => showDirection(true));
+    tabMandarin.addEventListener("click", () => showDirection(false));
 
     // 选择音频文件
     audioFile.addEventListener("change", () => {
@@ -91,6 +145,7 @@ document.addEventListener("DOMContentLoaded", () => {
             recognizedText.textContent = data.asr_text;
             translatedText.textContent = data.translated_text;
             resultAudio.src = data.audio_url;
+            remember("粤语 → 普通话", data.translated_text);
             audioStatus.textContent = "转换完成";
         } catch (error) {
             audioStatus.textContent = error.message;
@@ -120,6 +175,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 body: JSON.stringify({ text, source_lang: "zh", target_lang: "yue" }),
             });
             cantoneseText.textContent = data.text;
+            remember("普通话 → 粤语", data.text);
             textStatus.textContent = "转换完成";
         } catch (error) {
             textStatus.textContent = error.message;

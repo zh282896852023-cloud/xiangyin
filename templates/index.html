@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>乡音无界 XiangYin</title>
+    <title>咩嘢</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
     <script src="{{ url_for('static', filename='app.js') }}" defer></script>
 </head>
@@ -12,36 +12,36 @@
 <body>
     <header class="header">
         <div class="logo">
-            <span class="logo-icon">乡</span>
+            <span class="logo-icon" aria-hidden="true"><i></i><i></i><i></i></span>
             <div>
-                <h2>乡音无界</h2>
-                <span>XiangYin · 方言智能沟通助手</span>
+                <h2>咩嘢</h2>
+                <span>粤语与普通话转换</span>
             </div>
         </div>
-        <div class="header-tag">AI · 连接乡音与世界</div>
+        <a href="#history">转换历史</a>
     </header>
 
     <main class="container">
         <section class="hero">
-            <p class="eyebrow">CANTONESE × MANDARIN</p>
-            <h1>让沟通没有方言的距离</h1>
-            <p>听得懂乡音，说得清心意。让每一次社区沟通更加简单。</p>
+            <p class="eyebrow">西关乡音</p>
+            <h1>讲粤语，也讲得明白</h1>
+            <p>上传粤语录音，听普通话。输入普通话文字，看粤语怎么说。</p><a class="hero-link" href="#workspace">开始转换 ↓</a><div class="window-lattice" aria-hidden="true"></div>
         </section>
 
-        <section class="workspace">
+        <section class="workspace" id="workspace">
             <div class="section-heading">
                 <div>
-                    <h2>智能语言转换</h2>
-                    <p>选择转换方向，开始你的沟通</p>
+                    <h2>语言转换</h2>
+                    <p>请选择要转换的方向</p>
                 </div>
-                <span class="status">● 智能转换工作台</span>
+
             </div>
 
             <div class="direction-tabs">
-                <button class="tab active" id="tab-cantonese" type="button">
+                <button class="tab active" id="tab-cantonese" aria-pressed="true" aria-controls="panel-cantonese" type="button">
                     粤语 → 普通话
                 </button>
-                <button class="tab" id="tab-mandarin" type="button">
+                <button class="tab" id="tab-mandarin" aria-pressed="false" aria-controls="panel-mandarin" type="button">
                     普通话 → 粤语
                 </button>
             </div>
@@ -55,12 +55,12 @@
                     </div>
                     <p>上传一段粤语录音，系统将识别并转换为普通话。</p>
 
-                    <label class="upload-area" for="audio-file">
+                    <input type="file" id="audio-file" accept="audio/*" aria-describedby="file-name"><label class="upload-area" for="audio-file">
                         <span class="upload-icon">↑</span>
                         <strong>点击选择音频文件</strong>
                         <span>支持浏览器可读取的常见音频格式</span>
                     </label>
-                    <input type="file" id="audio-file" accept="audio/*">
+
 
                     <p id="file-name" class="file-name">尚未选择文件</p>
 
@@ -82,7 +82,7 @@
                     </div>
                     <div class="audio-result">
                         <span>语音播放</span>
-                        <audio id="result-audio" controls></audio>
+                        <div class='waveform' id='waveform' aria-hidden='true'><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><audio id='result-audio' aria-label='播放普通话转换结果' controls></audio>
                     </div>
                 </div>
             </section>
@@ -96,7 +96,7 @@
                     </div>
                     <p>输入普通话内容，生成自然的粤语表达。</p>
 
-                    <textarea id="mandarin-input"
+                    <textarea id="mandarin-input" aria-label="普通话文字"
                         placeholder="请输入需要转换的普通话内容……"></textarea>
 
                     <button class="primary-button" id="convert-text" type="button" disabled>
@@ -115,27 +115,17 @@
             </section>
         </section>
 
-        <section class="features">
-            <div>
-                <strong>01</strong>
-                <h3>方言识别</h3>
-                <p>理解真实粤语语音</p>
-            </div>
-            <div>
-                <strong>02</strong>
-                <h3>智能转换</h3>
-                <p>实现双向语言沟通</p>
-            </div>
-            <div>
-                <strong>03</strong>
-                <h3>语音播报</h3>
-                <p>让转换结果听得见</p>
-            </div>
+        <section id="history" tabindex="-1" class="workspace history">
+            <h2>转换历史</h2>
+            <p>此浏览器最多保留最近 10 条成功转换。</p>
+            <p id="history-empty">还没有转换记录。</p>
+            <ol id="history-list"></ol>
+            <button type="button" id="clear-history" hidden>清除历史</button>
         </section>
     </main>
 
     <footer>
-        乡音无界 XiangYin · 让语言成为连接，而不是距离
+        咩嘢 · 粤语与普通话转换
     </footer>
 </body>
 </html>
