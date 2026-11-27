@@ -1,0 +1,136 @@
+"""乡音无界（XiangYin）—— 粤语 / 普通话双向文本转换的 LLM 服务。
+
+调用阿里云百炼（DashScope）OpenAI 兼容接口完成翻译。
+配置项来自项目根目录 .env：DASHSCOPE_API_KEY、DASHSCOPE_BASE_URL、LLM_MODEL。
+"""
+
+import os
+from pathlib import Path
+
+from dotenv import load_dotenv
+from openai import (
+    APIConnectionError,
+    APIStatusError,
+    APITimeoutError,
+    AuthenticationError,
+    OpenAI,
+    RateLimitError,
+)
+
+# 项目根目录的 .env（services/ 的上一级），不受启动目录影响
+_ENV_PATH = Path(__file__).resolve().parents[1] / ".env"
+load_dotenv(_ENV_PATH)
+
+# 团队约定的初选模型；LLM_MODEL 未配置时使用该默认值
+_DEFAULT_MODEL = "qwen3.8-flash"
+_DEFAULT_BASE_URL = "https://dashscope.aliyuncs.com/compatible-mode/v1"
+_TIMEOUT_SECONDS = 30.0
+
+# 语言别名 -> 规范名称
+_LANG_ALIASES = {
+    "cantonese": "粤语",
+    "yue": "粤语",
+    "zh-yue": "粤语",
+    "zh_yue": "粤语",
+    "粤语": "粤语",
+    "广东话": "粤语",
+    "mandarin": "普通话",
+    "zh": "普通话",
+    "zh-cn": "普通话",
+    "zh_cn": "普通话",
+    "cmn": "普通话",
+    "普通话": "普通话",
+    "国语": "普通话",
+}
+
+_SYSTEM_PROMPT = """你是粤语母语者，负责社区便民服务中的粤语与普通话互译。
+规则：
+1. 必须真正转换语言，不能照抄原文。
+2. 普通话转粤语：使用自然、日常的粤语口语和简体粤语字（如 喺边度、点样、唔该、呢个、几时、佢、啲、咗、睇），符合广东人日常说话习惯。
+3. 严禁添加原文没有的内容：不加语气词（如 喂诶、呀、啦）、称呼、问候、客套话，不增不减任何实际信息。
+4. 粤语转普通话：输出自然、规范的普通话书面表达。
+5. 严格保留原文语义与全部信息，数字、时间、地点、人名、电话保持原样。
+6. 面向老年人社区便民服务，表达清楚、礼貌、容易理解。
+7. 只输出译文，不加解释、标题、语言标签和引号。
+示例：
+普通话：你吃饭了吗？ -> 粤语：你食咗饭未？
+普通话：这个多少钱？ -> 粤语：呢个几多钱？
+普通话：请问洗手间在哪里？ -> 粤语：请问洗手间喺边度？
+普通话：您慢慢走，注意安全。 -> 粤语：你慢慢行，小心啲。"""
+
+
+def _normalize_lang(lang: str) -> str | None:
+    """把语言标识统一成「粤语」或「普通话」，无法识别时返回 None。"""
+    if not isinstance(lang, str):
+        return None
+    return _LANG_ALIASES.get(lang.strip().lower())
+
+
+def translate(text: str, source_lang: str, target_lang: str) -> dict:
+    """在粤语与普通话之间转换文本。
+
+    参数:
+        text: 待转换文本。
+        source_lang: 源语言，支持 cantonese / yue / 粤语 或 mandarin / zh / zh-cn / 普通话。
+        target_lang: 目标语言，取值同上。
+
+    返回:
+        成功: {'ok': True, 'text': '转换后的文本'}
+        失败: {'ok': False, 'error': '错误信息'}
+        （失败格式为团队建议方案，最终需与组长确认。）
+    """
+    if text is None or not isinstance(text, str):
+        return {"ok": False, "error": "待转换文本必须是非空字符串"}
+
+    content = text.strip()
+    if not content:
+        return {"ok": False, "error": "待转换文本为空，请提供需要转换的内容"}
+
+    source = _normalize_lang(source_lang)
+    target = _normalize_lang(target_lang)
+    if source is None:
+        return {"ok": False, "error": f"不支持的源语言：{source_lang}"}
+    if target is None:
+        return {"ok": False, "error": f"不支持的目标语言：{target_lang}"}
+    if source == target:
+        return {"ok": True, "text": content}
+
+    api_key = os.getenv("DASHSCOPE_API_KEY")
+    if not api_key:
+        return {"ok": False, "error": "未配置 DASHSCOPE_API_KEY，请检查项目根目录的 .env"}
+
+    base_url = os.getenv("DASHSCOPE_BASE_URL") or _DEFAULT_BASE_URL
+    model = os.getenv("LLM_MODEL") or _DEFAULT_MODEL
+
+    messages = [
+        {"role": "system", "content": _SYSTEM_PROMPT},
+        {
+            "role": "user",
+            "content": f"把下面的{source}转换为{target}，只输出译文：\n{content}",
+        },
+    ]
+
+    try:
+        client = OpenAI(api_key=api_key, base_url=base_url, timeout=_TIMEOUT_SECONDS)
+        response = client.chat.completions.create(
+            model=model,
+            messages=messages,
+            temperature=0.2,
+            max_tokens=max(512, min(len(content) * 4, 4096)),
+        )
+        result = (response.choices[0].message.content or "").strip()
+        if not result:
+            return {"ok": False, "error": "模型返回内容为空，请稍后重试"}
+        return {"ok": True, "text": result}
+    except APITimeoutError:
+        return {"ok": False, "error": "请求超时，请检查网络后重试"}
+    except APIConnectionError:
+        return {"ok": False, "error": "网络连接失败，无法访问模型服务"}
+    except AuthenticationError:
+        return {"ok": False, "error": "API 鉴权失败，请检查 DASHSCOPE_API_KEY 是否正确"}
+    except RateLimitError:
+        return {"ok": False, "error": "请求过于频繁或额度不足，请稍后重试"}
+    except APIStatusError as exc:
+        return {"ok": False, "error": f"模型服务返回异常（HTTP {exc.status_code}）"}
+    except Exception as exc:  # 兜底，避免异常泄漏到调用方
+        return {"ok": False, "error": f"转换失败：{type(exc).__name__}"}
