@@ -1,0 +1,143 @@
+
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>乡音无界 XiangYin</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+</head>
+
+<body>
+    <header class="header">
+        <div class="logo">
+            <span class="logo-icon">乡</span>
+            <div>
+                <h2>乡音无界</h2>
+                <span>XiangYin · 方言智能沟通助手</span>
+            </div>
+        </div>
+        <div class="header-tag">AI · 连接乡音与世界</div>
+    </header>
+
+    <main class="container">
+        <section class="hero">
+            <p class="eyebrow">CANTONESE × MANDARIN</p>
+            <h1>让沟通没有方言的距离</h1>
+            <p>听得懂乡音，说得清心意。让每一次社区沟通更加简单。</p>
+        </section>
+
+        <section class="workspace">
+            <div class="section-heading">
+                <div>
+                    <h2>智能语言转换</h2>
+                    <p>选择转换方向，开始你的沟通</p>
+                </div>
+                <span class="status">● 智能转换工作台</span>
+            </div>
+
+            <div class="direction-tabs">
+                <button class="tab active" id="tab-cantonese" type="button">
+                    粤语 → 普通话
+                </button>
+                <button class="tab" id="tab-mandarin" type="button">
+                    普通话 → 粤语
+                </button>
+            </div>
+
+            <!-- 粤语转普通话 -->
+            <section class="conversion-panel active" id="panel-cantonese">
+                <div class="input-card">
+                    <div class="card-heading">
+                        <h3>粤语语音输入</h3>
+                        <span>语音上传</span>
+                    </div>
+                    <p>上传一段粤语录音，系统将识别并转换为普通话。</p>
+
+                    <label class="upload-area" for="audio-file">
+                        <span class="upload-icon">↑</span>
+                        <strong>点击选择音频文件</strong>
+                        <span>支持浏览器可读取的常见音频格式</span>
+                    </label>
+                    <input type="file" id="audio-file" accept="audio/*">
+
+                    <p id="file-name" class="file-name">尚未选择文件</p>
+
+                    <button class="primary-button" id="convert-audio" type="button" disabled>
+                        开始语音转换（待接入）
+                    </button>
+                </div>
+
+                <div class="result-card">
+                    <h3>转换结果</h3>
+                    <div class="result-item">
+                        <span>粤语识别文本</span>
+                        <p id="recognized-text">等待语音识别……</p>
+                    </div>
+                    <div class="result-item">
+                        <span>普通话转换结果</span>
+                        <p id="translated-text">等待语言转换……</p>
+                    </div>
+                    <div class="audio-result">
+                        <span>语音播放</span>
+                        <audio id="result-audio" controls></audio>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 普通话转粤语 -->
+            <section class="conversion-panel" id="panel-mandarin" hidden>
+                <div class="input-card">
+                    <div class="card-heading">
+                        <h3>普通话文字输入</h3>
+                        <span>文本转换</span>
+                    </div>
+                    <p>输入普通话内容，生成自然的粤语表达。</p>
+
+                    <textarea id="mandarin-input"
+                        placeholder="请输入需要转换的普通话内容……"></textarea>
+
+                    <button class="primary-button" id="convert-text" type="button" disabled>
+                        开始文字转换（待接入）
+                    </button>
+                </div>
+
+                <div class="result-card">
+                    <h3>转换结果</h3>
+                    <div class="result-item">
+                        <span>粤语表达</span>
+                        <p id="cantonese-text">等待语言转换……</p>
+                    </div>
+                    <div class="audio-result">
+                        <span>粤语语音播放</span>
+                        <audio id="cantonese-audio" controls></audio>
+                    </div>
+                </div>
+            </section>
+        </section>
+
+        <section class="features">
+            <div>
+                <strong>01</strong>
+                <h3>方言识别</h3>
+                <p>理解真实粤语语音</p>
+            </div>
+            <div>
+                <strong>02</strong>
+                <h3>智能转换</h3>
+                <p>实现双向语言沟通</p>
+            </div>
+            <div>
+                <strong>03</strong>
+                <h3>语音播报</h3>
+                <p>让转换结果听得见</p>
+            </div>
+        </section>
+    </main>
+
+    <footer>
+        乡音无界 XiangYin · 让语言成为连接，而不是距离
+    </footer>
+</body>
+</html>
