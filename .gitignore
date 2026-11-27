@@ -3,3 +3,10 @@
 __pycache__/
 *.py[cod]
 .pytest_cache/
+
+# TTS 生成的音频，不进仓库
+data/tts/
+
+# 真实测试录音，逐项忽略（不笼统忽略整个 data/）
+/data/粤语测试1.wav
+/data/粤语测试1.m4a
