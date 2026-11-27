@@ -15,7 +15,7 @@ import os
 import tempfile
 from pathlib import Path
 
-from flask import Flask, jsonify, request, send_from_directory, url_for
+from flask import Flask, jsonify, render_template, request, send_from_directory, url_for
 from werkzeug.exceptions import NotFound, RequestEntityTooLarge
 
 from services.asr import transcribe
@@ -83,6 +83,11 @@ def _tts_audio_file(audio_path) -> Path | None:
     except OSError:
         return None
     return None
+
+
+@app.get("/")
+def index():
+    return render_template("index.html")
 
 
 @app.get("/health")
