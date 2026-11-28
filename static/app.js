@@ -465,4 +465,248 @@ document.addEventListener("DOMContentLoaded", () => {
             }
         });
     }
+
+    // 对话辅助与本机记录
+    function makeButton(label, action) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "big-card-button";
+        button.textContent = label;
+        button.addEventListener("click", action);
+        return button;
+    }
+
+    const labels = { zh: "普通话", yue: "粤语" };
+    const replies = [
+        ["听明白了", "聽明啦"],
+        ["请再说一次", "唔該再講一次"],
+        ["请说慢一点", "唔該講慢啲"],
+    ];
+
+    const replyActions = document.createElement("section");
+    replyActions.className = "workspace phrase-group";
+    const replyHeading = document.createElement("h2");
+    replyHeading.textContent = "一键回应";
+    replyActions.append(replyHeading);
+    for (const [zh, yue] of replies) {
+        replyActions.append(makeButton(zh, () => openBigCard([
+            { label: labels.zh, text: zh }, { label: labels.yue, text: yue },
+        ])));
+    }
+    views.chat.append(replyActions);
+
+    for (const [source, target, original, trigger, cardButton] of [
+        ["yue", "zh", recognizedText, convertAudio, showBigCantonese],
+        ["zh", "yue", recognizedTextMandarin, convertAudioMandarin, showBigMandarin],
+    ]) {
+        const editor = document.createElement("form");
+        editor.className = "phrase-group";
+        editor.hidden = true;
+        editor.innerHTML = `<label>修改识别原话<textarea required maxlength="2000"></textarea></label>
+            <button class="big-card-button" type="submit">重新翻译</button>
+            <p role="status"></p>`;
+        const input = editor.querySelector("textarea");
+        const submit = editor.querySelector("button");
+        const status = editor.querySelector("p");
+        let requestVersion = 0;
+        const toggle = makeButton("修改原话", () => {
+            editor.hidden = !editor.hidden;
+            if (!editor.hidden) {
+                input.value = original.textContent;
+                input.focus();
+            }
+        });
+        cardButton.after(toggle, editor);
+        const sync = () => { toggle.disabled = cardButton.disabled; };
+        sync();
+        new MutationObserver(sync).observe(cardButton, { attributes: true, attributeFilter: ["disabled"] });
+        trigger.addEventListener("click", () => {
+            requestVersion += 1;
+            editor.hidden = true;
+            status.textContent = "";
+        });
+        editor.addEventListener("submit", async (event) => {
+            event.preventDefault();
+            const text = input.value.trim();
+            if (!text || submit.disabled) return;
+            const version = requestVersion;
+            submit.disabled = true;
+            status.textContent = "正在重新翻译……";
+            try {
+                const data = await post("/api/translate", {
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ text, source_lang: source, target_lang: target }),
+                });
+                if (version !== requestVersion) return;
+                status.textContent = "已生成新译文";
+                remember(labels[source] + " → " + labels[target], data.text, text);
+                openBigCard([{ label: labels[target], text: data.text }]);
+            } catch (error) {
+                if (version === requestVersion) status.textContent = error.message;
+            } finally {
+                submit.disabled = false;
+            }
+        });
+    }
+
+    function addLocalList(parent, title, fields, checklist) {
+        const key = checklist ? "meyeh-checklist" : "meyeh-custom-phrases";
+        const section = document.createElement("section");
+        section.className = "workspace phrase-group";
+        const heading = document.createElement("h2");
+        heading.textContent = title;
+        const form = document.createElement("form");
+        const inputs = fields.map((field) => {
+            const label = document.createElement("label");
+            label.textContent = field;
+            const input = document.createElement("input");
+            input.required = true;
+            input.maxLength = 120;
+            label.append(input);
+            form.append(label);
+            return input;
+        });
+        const submit = document.createElement("button");
+        submit.type = "submit";
+        submit.className = "big-card-button";
+        submit.textContent = "添加";
+        form.append(submit);
+        const status = document.createElement("p");
+        status.setAttribute("role", "status");
+        const list = document.createElement("ul");
+        let items = [];
+        let editing = null;
+        try {
+            const saved = JSON.parse(localStorage.getItem(key));
+            if (Array.isArray(saved)) items = saved.filter((item) =>
+                item?.values?.length === fields.length && Array.isArray(item.values) &&
+                item.values.every((value) => typeof value === "string")).slice(0, 50);
+        } catch {
+            status.textContent = "无法读取本机记录。";
+        }
+
+        function save() {
+            try {
+                localStorage.setItem(key, JSON.stringify(items));
+                status.textContent = "";
+            } catch {
+                status.textContent = "无法保存到本机，本次打开期间仍可使用。";
+            }
+        }
+
+        function render() {
+            list.replaceChildren();
+            for (const item of items) {
+                const row = document.createElement("li");
+                if (checklist) {
+                    const label = document.createElement("label");
+                    const checkbox = document.createElement("input");
+                    checkbox.type = "checkbox";
+                    checkbox.checked = Boolean(item.done);
+                    checkbox.addEventListener("change", () => {
+                        item.done = checkbox.checked;
+                        save();
+                    });
+                    label.append(checkbox, item.values[0]);
+                    row.append(label);
+                } else {
+                    row.append(makeButton(item.values[0], () => openBigCard(
+                        item.values.map((text, index) => ({ label: fields[index], text })),
+                    )));
+                    row.append(makeButton("编辑", () => {
+                        editing = item;
+                        inputs.forEach((input, index) => { input.value = item.values[index]; });
+                        submit.textContent = "保存修改";
+                        inputs[0].focus();
+                    }));
+                }
+                row.append(makeButton("删除", () => {
+                    items = items.filter((entry) => entry !== item);
+                    if (editing === item) resetForm();
+                    save();
+                    render();
+                    inputs[0].focus();
+                }));
+                list.append(row);
+            }
+            share.hidden = !checklist || !items.length;
+        }
+
+        function resetForm() {
+            editing = null;
+            form.reset();
+            submit.textContent = "添加";
+        }
+
+        const share = makeButton("预览待办图片", () => openBigCard(items.map((item) => ({
+            label: item.done ? "已完成" : "待完成", text: item.values[0],
+        }))));
+        form.addEventListener("submit", (event) => {
+            event.preventDefault();
+            const values = inputs.map((input) => input.value.trim());
+            if (values.some((value) => !value)) return;
+            if (editing) editing.values = values;
+            else if (items.length < 50) items.push({ values, done: false });
+            else {
+                status.textContent = "最多保存 50 条，请先删除一条。";
+                return;
+            }
+            resetForm();
+            save();
+            render();
+        });
+        section.append(heading, form, status, list);
+        if (checklist) section.append(share);
+        parent.append(section);
+        render();
+    }
+
+    addLocalList(views.phrases, "我的短语", ["普通话", "粤语"], false);
+    addLocalList(views.history, "办事待办", ["待办事项"], true);
+
+    const saveImage = makeButton("保存为图片", () => {
+        const canvas = document.createElement("canvas");
+        const context = canvas.getContext("2d");
+        if (!context) return;
+        const width = 900;
+        const font = '32px "Microsoft YaHei", sans-serif';
+        context.font = font;
+        const lines = [];
+        for (const block of bigCardBody.querySelectorAll(".big-card-block")) {
+            lines.push(block.querySelector(".big-card-lang").textContent);
+            for (const paragraph of block.querySelector(".big-card-text").textContent.split("\n")) {
+                let line = "";
+                for (const character of paragraph) {
+                    if (context.measureText(line + character).width > width - 100) {
+                        lines.push(line);
+                        line = "";
+                    }
+                    line += character;
+                }
+                lines.push(line);
+            }
+            lines.push("");
+        }
+        canvas.width = width;
+        canvas.height = 120 + lines.length * 46;
+        context.fillStyle = "#fffcf5";
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        context.fillStyle = "#225a4c";
+        context.font = font;
+        context.fillText("咩都通", 50, 62);
+        lines.forEach((line, index) => context.fillText(line, 50, 116 + index * 46));
+        canvas.toBlob((blob) => {
+            if (!blob) return;
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = "咩都通.png";
+            document.body.append(link);
+            link.click();
+            link.remove();
+            window.setTimeout(() => URL.revokeObjectURL(url), 30000);
+        });
+    });
+    bigCardBody.after(saveImage);
+
 });
