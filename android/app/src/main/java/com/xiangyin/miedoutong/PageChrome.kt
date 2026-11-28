@@ -1,0 +1,108 @@
+package com.xiangyin.miedoutong
+
+import android.app.Activity
+import android.graphics.Typeface
+import android.os.Build
+import android.util.TypedValue
+import android.view.View
+import android.view.ViewGroup
+import android.widget.EditText
+import android.widget.TextView
+
+/**
+ * 生活帮手四个场景页共用的纸张风顶栏与排版适配。
+ * 颜色统一走 colors.xml 的 paper_*，不在各页面重复写色值。
+ */
+object PageChrome {
+
+    /** 绑定品牌栏、模式切换、眉题、标题与说明。section 例：「通知」「就医」「买菜」「出行」。 */
+    fun bindHeader(activity: Activity, section: String, title: String, subtitle: String) {
+        applySystemBars(activity)
+
+        activity.findViewById<TextView>(R.id.tv_page_brand).text =
+            ChineseConvert.apply(activity.getString(R.string.app_name), Prefs.script(activity))
+
+        val civicTab = activity.findViewById<TextView>(R.id.mode_civic)
+        val learnTab = activity.findViewById<TextView>(R.id.mode_learn)
+        civicTab.text = display(activity, "粤伴生活")
+        learnTab.text = display(activity, "粤学模式")
+        civicTab.contentDescription = display(activity, "切换到粤伴生活模式")
+        learnTab.contentDescription = display(activity, "切换到粤学模式")
+        civicTab.setOnClickListener { switchMode(activity, "civic", section) }
+        learnTab.setOnClickListener { switchMode(activity, "learn", section) }
+
+        activity.findViewById<TextView>(R.id.tv_scene_title).text = display(activity, title)
+        activity.findViewById<TextView>(R.id.tv_scene_subtitle).text = display(activity, subtitle)
+        refreshHeader(activity, section)
+    }
+
+    private fun switchMode(activity: Activity, mode: String, section: String) {
+        if (Prefs.mode(activity) != mode) Prefs.setMode(activity, mode)
+        // 不重建页面，避免打断识别、录音或播放状态；顶栏即时反馈。
+        refreshHeader(activity, section)
+    }
+
+    private fun refreshHeader(activity: Activity, section: String) {
+        val civic = Prefs.mode(activity) == "civic"
+        styleTab(activity, activity.findViewById(R.id.mode_civic), civic)
+        styleTab(activity, activity.findViewById(R.id.mode_learn), !civic)
+        activity.findViewById<TextView>(R.id.tv_scene_eyebrow).text =
+            display(activity, (if (civic) "粤伴生活 · " else "粤学模式 · ") + section)
+    }
+
+    private fun styleTab(activity: Activity, tab: TextView, selected: Boolean) {
+        tab.background = if (selected) activity.getDrawable(R.drawable.bg_paper_pill_selected) else null
+        tab.setTextColor(
+            activity.getColor(if (selected) R.color.paper_white else R.color.paper_text)
+        )
+        tab.typeface = if (selected) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+        tab.isSelected = selected
+    }
+
+    /** 让顶部状态栏与暖色纸张背景连贯，同时保留系统状态栏与底部安全区。 */
+    private fun applySystemBars(activity: Activity) {
+        val window = activity.window
+        window.statusBarColor = activity.getColor(R.color.paper_top)
+        var flags = window.decorView.systemUiVisibility or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            flags = flags or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+            window.navigationBarColor = activity.getColor(R.color.paper_bg)
+        }
+        window.decorView.systemUiVisibility = flags
+    }
+
+    /**
+     * 展示层繁简转换 + 应用「我的」里的字号缩放。
+     * 逐层遍历，跳过用户输入/识别出来的正文，避免改写原始文字。
+     */
+    fun applyTextPreferences(activity: Activity, root: View) {
+        val scale = Prefs.fontScale(activity)
+        val script = Prefs.script(activity)
+        applyToView(root, scale, script)
+    }
+
+    private fun applyToView(view: View, scale: Float, script: String) {
+        if (view is TextView) {
+            if (scale != 1f) {
+                val currentSp = view.textSize / view.resources.displayMetrics.scaledDensity
+                view.setTextSize(TypedValue.COMPLEX_UNIT_SP, currentSp * scale)
+            }
+            if (view is EditText) {
+                view.hint = view.hint?.let { ChineseConvert.apply(it.toString(), script) }
+            } else {
+                val text = view.text?.toString()
+                if (!text.isNullOrEmpty()) {
+                    view.text = ChineseConvert.apply(text, script)
+                }
+            }
+        }
+        if (view is ViewGroup) {
+            for (index in 0 until view.childCount) {
+                applyToView(view.getChildAt(index), scale, script)
+            }
+        }
+    }
+
+    private fun display(activity: Activity, text: String): String =
+        ChineseConvert.apply(text, Prefs.script(activity))
+}

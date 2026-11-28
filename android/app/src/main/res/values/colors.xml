@@ -48,4 +48,19 @@
     <color name="learn_divider">#D6DED4</color>
     <color name="learn_illustration">#5E8A72</color>
     <color name="learn_illustration_light">#DCE7DC</color>
+
+    <!-- 生活帮手四页：暖色纸张风（拍照听通知 / 出行问路 / 买菜购物 / 医院沟通） -->
+    <color name="paper_bg">#F7EBDD</color>
+    <color name="paper_top">#FBF4E8</color>
+    <color name="paper_card">#FFF9ED</color>
+    <color name="paper_field">#FFFCF6</color>
+    <color name="paper_soft">#FDF2E3</color>
+    <color name="paper_title">#4A2C24</color>
+    <color name="paper_text">#5D3D31</color>
+    <color name="paper_muted">#8B7061</color>
+    <color name="paper_accent">#B4472E</color>
+    <color name="paper_accent_dark">#8E3523</color>
+    <color name="paper_border">#D9A982</color>
+    <color name="paper_divider">#EAD8C2</color>
+    <color name="paper_white">#FFFFFF</color>
 </resources>

@@ -1375,6 +1375,18 @@ class MainActivity : Activity() {
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
     }
 
+    override fun onResume() {
+        super.onResume()
+        // 在生活帮手场景页切换过模式后，回到首页立即同步品牌主题与场景区。
+        val savedMode = Prefs.mode(this)
+        if (savedMode != homeMode) {
+            homeMode = savedMode
+            applyMode()
+            applyTheme()
+            refreshProfilePreview()
+        }
+    }
+
     override fun onStop() {
         // 离开 App 时结束录音并释放麦克风
         if (recording) cancelRecording("App 已切到后台，已结束本次录音。")
