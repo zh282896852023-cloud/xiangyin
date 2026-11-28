@@ -244,7 +244,7 @@ class MainActivity : Activity() {
     private fun navColor(selected: Boolean): Int {
         val contrast = Prefs.highContrast(this)
         return when {
-            selected -> if (contrast) Color.parseColor("#0B3B2E") else getColor(R.color.app_primary)
+            selected -> if (contrast) Color.BLACK else getColor(R.color.app_accent)
             contrast -> Color.BLACK
             else -> getColor(R.color.app_nav_unselected)
         }
@@ -277,7 +277,7 @@ class MainActivity : Activity() {
         val card = findViewById<View>(cardId)
         val titleView = card.findViewById<TextView>(R.id.tv_scene_title)
         titleView.text = title
-        titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f * Prefs.fontScale(this))
+        titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f * Prefs.fontScale(this))
         sceneTitles.add(titleView)
         card.findViewById<ImageView>(R.id.iv_scene).apply {
             setImageResource(imageId)
@@ -298,7 +298,7 @@ class MainActivity : Activity() {
     private fun applyMode() {
         val civic = homeMode == "civic"
         val unselectedColor =
-            if (Prefs.highContrast(this)) Color.BLACK else getColor(R.color.app_primary)
+            if (Prefs.highContrast(this)) Color.BLACK else getColor(R.color.app_text)
 
         modeCivic.apply {
             setBackgroundResource(if (civic) R.drawable.bg_mode_selected else 0)
@@ -520,25 +520,30 @@ class MainActivity : Activity() {
 
     // ---------- 录音按钮状态 ----------
 
-    /** 录音中：按钮变深绿实底、白字白麦克风，文字与无障碍说明同步。 */
+    /** 录音中：按钮变陶红实底、白字白麦克风，文字与无障碍说明同步。 */
     private fun setRecordingUi(view: View) {
         val button = view as? Button ?: return
         activeHoldView = button
         button.setBackgroundResource(R.drawable.bg_hold_recording)
         button.setTextColor(Color.WHITE)
         button.setCompoundDrawablesRelativeWithIntrinsicBounds(0, R.drawable.ic_mic_white, 0, 0)
+        button.compoundDrawableTintList = ColorStateList.valueOf(Color.WHITE)
         button.setText(R.string.recording_state)
         button.contentDescription = getString(R.string.recording_state)
     }
 
-    /** 录音结束 / 取消后恢复白底绿字，图标与说明回到“按住说话”。 */
+    /** 录音结束 / 取消后恢复奶白底茶褐字，图标与说明回到“按住说话”。 */
     private fun clearRecordingUi() {
         val button = activeHoldView ?: return
         activeHoldView = null
+        val contrast = Prefs.highContrast(this)
         val label = if (button.id == R.id.btn_hold_yue) "按住讲粤语" else "按住说普通话"
         button.setBackgroundResource(R.drawable.bg_hold_white)
-        button.setTextColor(getColor(R.color.app_primary))
+        button.setTextColor(if (contrast) Color.BLACK else getColor(R.color.app_text))
         button.setCompoundDrawablesRelativeWithIntrinsicBounds(0, R.drawable.ic_mic_green, 0, 0)
+        button.compoundDrawableTintList = ColorStateList.valueOf(
+            if (contrast) Color.BLACK else getColor(R.color.app_accent)
+        )
         button.text = label
         button.contentDescription = label
     }
@@ -632,8 +637,9 @@ class MainActivity : Activity() {
         btnReplay.text = label
         btnReplay.contentDescription = label
         btnReplay.visibility = if (lastAudioUrl == null) View.GONE else View.VISIBLE
-        val tint = if (Prefs.highContrast(this)) Color.BLACK else getColor(R.color.app_primary)
+        val tint = if (Prefs.highContrast(this)) Color.BLACK else getColor(R.color.app_accent)
         btnReplay.compoundDrawableTintList = ColorStateList.valueOf(tint)
+        btnReplay.setTextColor(tint)
     }
 
     private fun playAudio(url: String, measureLatency: Boolean) {
@@ -815,11 +821,29 @@ class MainActivity : Activity() {
         tvFaceSource.setTextSize(TypedValue.COMPLEX_UNIT_SP, 24f * scale)
         tvFaceTranslated.setTextSize(TypedValue.COMPLEX_UNIT_SP, 26f * scale)
         tvHomeTimer.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f * scale)
+        findViewById<TextView>(R.id.tv_brand).setTextSize(TypedValue.COMPLEX_UNIT_SP, 24f * scale)
+        modeCivic.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f * scale)
+        modeLearn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f * scale)
+        findViewById<TextView>(R.id.btn_help).setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f * scale)
+        findViewById<TextView>(R.id.tv_translation_title).setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f * scale)
+        findViewById<TextView>(R.id.tv_translation_hint).setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f * scale)
+        switchFace.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f * scale)
+        tvHomeStatus.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f * scale)
+        intArrayOf(R.id.tv_direction_yue, R.id.tv_direction_zh).forEach {
+            findViewById<TextView>(it).setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f * scale)
+        }
+        intArrayOf(R.id.tv_direction_yue_hint, R.id.tv_direction_zh_hint).forEach {
+            findViewById<TextView>(it).setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f * scale)
+        }
+        intArrayOf(R.id.btn_hold_yue, R.id.btn_hold_zh).forEach {
+            findViewById<TextView>(it).setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f * scale)
+        }
+        findViewById<TextView>(R.id.tv_life_title).setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f * scale)
         // 底部标签随字号放大，但设上限，避免放大系统字体后挤成两行被截断
         val navLabelSize = minOf(11f * scale, 12.5f)
         intArrayOf(R.id.label_home, R.id.label_phrases, R.id.label_history, R.id.label_profile)
             .forEach { findViewById<TextView>(it).setTextSize(TypedValue.COMPLEX_UNIT_SP, navLabelSize) }
-        sceneTitles.forEach { it.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f * scale) }
+        sceneTitles.forEach { it.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f * scale) }
         renderDaily()
         renderPhrases()
         renderHistory()
@@ -842,7 +866,27 @@ class MainActivity : Activity() {
         tvHomeStatus.setTextColor(muted)
         tvPlayStatus.setTextColor(muted)
         tvLatency.setTextColor(muted)
-        tvHomeTimer.setTextColor(if (contrast) Color.BLACK else getColor(R.color.app_primary))
+        intArrayOf(
+            R.id.tv_brand, R.id.tv_translation_title, R.id.tv_direction_yue,
+            R.id.tv_direction_zh, R.id.tv_life_title
+        ).forEach { findViewById<TextView>(it).setTextColor(strong) }
+        intArrayOf(R.id.tv_translation_hint, R.id.tv_direction_yue_hint, R.id.tv_direction_zh_hint)
+            .forEach { findViewById<TextView>(it).setTextColor(muted) }
+        sceneTitles.forEach { it.setTextColor(strong) }
+        switchFace.setTextColor(muted)
+        findViewById<TextView>(R.id.btn_more).setTextColor(
+            if (contrast) Color.BLACK else getColor(R.color.app_accent)
+        )
+        if (!recording) {
+            val tint = if (contrast) Color.BLACK else getColor(R.color.app_accent)
+            intArrayOf(R.id.btn_hold_yue, R.id.btn_hold_zh).forEach {
+                findViewById<Button>(it).apply {
+                    setTextColor(strong)
+                    compoundDrawableTintList = ColorStateList.valueOf(tint)
+                }
+            }
+        }
+        tvHomeTimer.setTextColor(if (contrast) Color.BLACK else getColor(R.color.app_accent))
         tvHistoryEmpty.setTextColor(muted)
         tvDailyYue.setTextColor(strong)
         tvDailyMandarin.setTextColor(muted)

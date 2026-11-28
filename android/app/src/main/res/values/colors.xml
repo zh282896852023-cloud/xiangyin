@@ -1,16 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="app_background">#F4EDDF</color>
+    <color name="app_background">#F7F1E5</color>
     <color name="app_surface">#FFFCF5</color>
-    <color name="app_text">#292820</color>
-    <color name="app_muted">#534D42</color>
+    <color name="app_text">#493128</color>
+    <color name="app_muted">#746559</color>
     <color name="app_primary">#225A4C</color>
     <color name="app_primary_dark">#163C33</color>
     <color name="app_primary_light">#E8F1E9</color>
-    <color name="app_border">#BAA98E</color>
+    <color name="app_accent">#A94E35</color>
+    <color name="app_accent_dark">#803724</color>
+    <color name="app_accent_light">#F3E1D5</color>
+    <color name="app_border">#D8C6A8</color>
+    <color name="app_mode_track">#EFE4D2</color>
     <color name="app_white">#FFFFFF</color>
-    <color name="app_nav_pill">#E3EDE6</color>
-    <color name="app_nav_unselected">#5A5448</color>
-    <color name="app_hold_recording">#DCEBE0</color>
-    <color name="app_hold_recording_border">#225A4C</color>
+    <color name="app_nav_pill">#F3E1D5</color>
+    <color name="app_nav_unselected">#6E6258</color>
+    <color name="app_hold_recording">#A94E35</color>
+    <color name="app_hold_recording_border">#803724</color>
 </resources>
