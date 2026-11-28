@@ -451,6 +451,7 @@ document.addEventListener("DOMContentLoaded", () => {
         try {
             const data = await post("/api/pipeline", { body: form });
             recognizedText.textContent = data.asr_text;
+prepareMemo("cantonese", data.asr_text);
             translatedText.textContent = data.translated_text;
             resultAudio.src = data.audio_url;
             remember("粤语 → 普通话", data.translated_text, data.asr_text);
@@ -504,6 +505,7 @@ document.addEventListener("DOMContentLoaded", () => {
         try {
             const data = await post("/api/pipeline", { body: form });
             recognizedTextMandarin.textContent = data.asr_text;
+prepareMemo("mandarin", data.asr_text);
             translatedTextMandarin.textContent = data.translated_text;
             resultAudioMandarin.src = data.audio_url;
             remember("普通话 → 粤语", data.translated_text, data.asr_text);
@@ -819,3 +821,67 @@ document.addEventListener("DOMContentLoaded", () => {
     bigCardBody.after(saveImage);
 
 });
+function renderMemoItems(container, items) {
+    container.replaceChildren();
+
+    if (items.length === 0) {
+        container.textContent = "这段原文没有可展示的办事事项。";
+        return;
+    }
+
+    const list = document.createElement("ol");
+    for (const item of items) {
+        const entry = document.createElement("li");
+        const rows = [
+            ["时间", item.time.value],
+            ["地点", item.location.value],
+            ["材料", item.materials.value.join("、")],
+            ["费用", item.fee.value]
+        ];
+
+        for (const [label, value] of rows) {
+            const line = document.createElement("div");
+            line.textContent = `${label}：${value}`;
+            entry.append(line);
+        }
+        list.append(entry);
+    }
+    container.append(list);
+}
+function prepareMemo(direction, text) {
+    const button = document.getElementById(`memo-from-${direction}`);
+    const output = document.getElementById(`memo-result-from-${direction}`);
+    output.replaceChildren();
+    button.disabled = !text?.trim();
+
+    async function generateMemo() {
+        button.disabled = true;
+        output.textContent = "正在生成备忘…";
+
+        try {
+            const response = await fetch("/api/memo", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ text })
+            });
+            const data = await response.json();
+            if (!response.ok || data.ok === false) {
+                throw new Error(data.error || "生成失败，请重试。");
+            }
+            if (!Array.isArray(data.items)) {
+                throw new Error("返回的备忘格式有误，请重试。");
+            }
+            if (button.onclick === generateMemo) {
+                renderMemoItems(output, data.items);
+            }
+        } catch (error) {
+            if (button.onclick === generateMemo) {
+                output.textContent = error.message || "生成失败，请重试。";
+            }
+        } finally {
+            if (button.onclick === generateMemo) button.disabled = false;
+        }
+    }
+
+    button.onclick = generateMemo;
+}
