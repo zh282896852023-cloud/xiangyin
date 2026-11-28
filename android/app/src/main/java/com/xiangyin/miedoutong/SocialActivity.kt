@@ -23,6 +23,8 @@ import java.io.File
 /** 普通话文字或语音 → 朋友聊天、礼貌正式两种粤语，结果可听、可复制。 */
 class SocialActivity : ModeActivity() {
 
+    override val showModeBar: Boolean = false
+
     private lateinit var input: EditText
     private lateinit var status: TextView
     private lateinit var timer: TextView
@@ -62,10 +64,18 @@ class SocialActivity : ModeActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_social)
-        BackButton.bind(this, BackButton.Destination.UP, "返回")
+        PageChrome.bindHeader(
+            this,
+            "社交翻译",
+            "粤语社交翻译官",
+            "输入或直接说一句普通话，生成朋友聊天、礼貌正式两种粤语。",
+            xiguan = true,
+            backLabel = "返回",
+        )
+        PageChrome.bindBottomNav(this, 0)
         bindViews()
         player.speechRate = Prefs.speechRate(this)
-        applySettings()
+        applyDisplayPreferences()
 
         bindAction(findViewById(R.id.btn_back), "返回", R.raw.prompt_back) { finish() }
         bindAction(btnGenerate, "生成两种粤语", R.raw.prompt_generate_styles) { generateFromInput() }
@@ -82,6 +92,8 @@ class SocialActivity : ModeActivity() {
         bindAction(findViewById(R.id.btn_formal_copy), "复制礼貌正式版", R.raw.prompt_copy_formal) {
             currentResult?.let { copyStyle("礼貌正式", it.formal) }
         }
+
+        PageChrome.applyTextPreferences(this, findViewById(android.R.id.content))
     }
 
     private fun bindViews() {
@@ -98,25 +110,26 @@ class SocialActivity : ModeActivity() {
         formalJyutping = findViewById(R.id.tv_formal_jyutping)
     }
 
-    private fun applySettings() {
-        val scale = Prefs.fontScale(this)
-        input.setTextSize(TypedValue.COMPLEX_UNIT_SP, 19f * scale)
-        status.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f * scale)
-        timer.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f * scale)
-        friendText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 23f * scale)
-        formalText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 23f * scale)
-        friendJyutping.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f * scale)
-        formalJyutping.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f * scale)
+    /** 粤拼开关、高对比度与字号由 PageChrome 统一处理，这里只补页面级颜色。 */
+    private fun applyDisplayPreferences() {
         val jyutpingVisibility = if (Prefs.showJyutping(this)) View.VISIBLE else View.GONE
         friendJyutping.visibility = jyutpingVisibility
         formalJyutping.visibility = jyutpingVisibility
-        if (Prefs.highContrast(this)) {
-            findViewById<View>(R.id.social_root).setBackgroundColor(Color.WHITE)
-            input.setTextColor(Color.BLACK)
-            status.setTextColor(Color.parseColor("#222222"))
-            friendText.setTextColor(Color.BLACK)
-            formalText.setTextColor(Color.BLACK)
+        if (!Prefs.highContrast(this)) return
+        val border = Color.BLACK
+        findViewById<View>(R.id.social_root).setBackgroundColor(Color.WHITE)
+        listOf(R.id.social_card, R.id.card_friend, R.id.card_formal).forEach { id ->
+            findViewById<View>(id).background = Theme.rectStroke(this, Color.WHITE, border, 1, 4)
         }
+        input.background = Theme.rectStroke(this, Color.WHITE, border, 1, 3)
+        input.setTextColor(Color.BLACK)
+        input.setHintTextColor(Color.parseColor("#333333"))
+        status.setTextColor(Color.parseColor("#222222"))
+        findViewById<TextView>(R.id.tv_social_note).setTextColor(Color.parseColor("#222222"))
+        friendText.setTextColor(Color.BLACK)
+        formalText.setTextColor(Color.BLACK)
+        friendJyutping.setTextColor(Color.BLACK)
+        formalJyutping.setTextColor(Color.BLACK)
     }
 
     private fun generateFromInput() {
@@ -428,7 +441,7 @@ class SocialActivity : ModeActivity() {
 
     override fun onModeChanged(mode: String) {
         if (recording) cancelRecording("模式已切换，本次录音已取消。")
-        BackButton.bind(this, BackButton.Destination.UP, "返回")
+        PageChrome.refresh(this, "社交翻译", xiguan = true, backLabel = "返回")
     }
 
     override fun onStop() {

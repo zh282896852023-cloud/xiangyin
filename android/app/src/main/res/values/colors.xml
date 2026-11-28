@@ -63,4 +63,17 @@
     <color name="paper_border">#D9A982</color>
     <color name="paper_divider">#EAD8C2</color>
     <color name="paper_white">#FFFFFF</color>
+
+    <!-- 粤学模式二级页：西关骑楼（低饱和墨绿 / 浅米 / 灰绿） -->
+    <color name="xiguan_bg">#F4F3E9</color>
+    <color name="xiguan_top">#F6F5EC</color>
+    <color name="xiguan_card">#FFFDF4</color>
+    <color name="xiguan_field">#FFFEFA</color>
+    <color name="xiguan_primary">#185844</color>
+    <color name="xiguan_primary_dark">#123F31</color>
+    <color name="xiguan_text">#22302A</color>
+    <color name="xiguan_muted">#5E6F63</color>
+    <color name="xiguan_border">#B8C8B8</color>
+    <color name="xiguan_selected">#E7EFE3</color>
+    <color name="xiguan_divider">#CBD8CB</color>
 </resources>

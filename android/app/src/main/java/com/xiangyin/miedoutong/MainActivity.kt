@@ -225,7 +225,15 @@ class MainActivity : ModeActivity() {
         renderPhrases()
         renderHistory()
         applyTypography()
-        showPage(0)
+        showPage(intent.getIntExtra(EXTRA_PAGE, 0).coerceIn(0, 3))
+    }
+
+    /** 从二级页底部导航回到首页时复用当前实例并定位页签。 */
+    override fun onNewIntent(intent: Intent?) {
+        super.onNewIntent(intent)
+        intent ?: return
+        setIntent(intent)
+        showPage(intent.getIntExtra(EXTRA_PAGE, 0).coerceIn(0, 3))
     }
 
     private fun bindViews() {
@@ -1597,6 +1605,7 @@ class MainActivity : ModeActivity() {
     }
 
     companion object {
+        const val EXTRA_PAGE = "page_index"
         private const val REQUEST_MIC = 3001
         private const val MAX_RECORD_MS = 30_000L
     }
