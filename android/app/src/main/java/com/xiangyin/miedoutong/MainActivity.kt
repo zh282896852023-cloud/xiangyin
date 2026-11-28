@@ -93,6 +93,12 @@ class MainActivity : Activity() {
     private val handler = Handler(Looper.getMainLooper())
     private val player = AudioPlayer()
 
+    /** 播放区按钮的四种状态：无音频 / 播放中 / 已暂停 / 播完可重播。 */
+    private enum class PlayState { NONE, PLAYING, PAUSED, ENDED }
+
+    private var playState = PlayState.NONE
+    private var activeHoldView: Button? = null
+
     private val tick = object : Runnable {
         override fun run() {
             if (!recording) return
@@ -133,7 +139,7 @@ class MainActivity : Activity() {
         attachHold(findViewById(R.id.btn_hold_zh), "zh2yue")
 
         findViewById<View>(R.id.btn_replay).setOnClickListener {
-            lastAudioUrl?.let { playAudio(it, measureLatency = false) }
+            onPlaybackButtonClick()
         }
         findViewById<View>(R.id.btn_more).setOnClickListener {
             startActivity(Intent(this, ConversationActivity::class.java))
@@ -211,17 +217,26 @@ class MainActivity : Activity() {
         val pageIds = intArrayOf(R.id.page_home, R.id.page_phrases, R.id.page_history, R.id.page_profile)
         val iconIds = intArrayOf(R.id.icon_home, R.id.icon_phrases, R.id.icon_history, R.id.icon_profile)
         val labelIds = intArrayOf(R.id.label_home, R.id.label_phrases, R.id.label_history, R.id.label_profile)
+        val pillIds = intArrayOf(
+            R.id.nav_home_pill, R.id.nav_phrases_pill, R.id.nav_history_pill, R.id.nav_profile_pill
+        )
 
         for (i in pageIds.indices) {
-            findViewById<View>(pageIds[i]).visibility = if (i == index) View.VISIBLE else View.GONE
-            val color = navColor(i == index)
+            val selected = i == index
+            findViewById<View>(pageIds[i]).visibility = if (selected) View.VISIBLE else View.GONE
+            val color = navColor(selected)
+            // 浅绿底只包住图标；未选中时清掉底色
+            findViewById<View>(pillIds[i]).setBackgroundResource(
+                if (selected) R.drawable.bg_nav_selected else 0
+            )
             findViewById<ImageView>(iconIds[i]).apply {
                 imageTintList = ColorStateList.valueOf(color)
-                setBackgroundResource(if (i == index) R.drawable.bg_nav_selected else 0)
+                isSelected = selected
             }
             findViewById<TextView>(labelIds[i]).apply {
                 setTextColor(color)
-                typeface = if (i == index) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+                typeface = if (selected) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+                isSelected = selected
             }
         }
     }
@@ -342,6 +357,7 @@ class MainActivity : Activity() {
                         }
                         if (startRecording(dir)) {
                             pressStartedAt = SystemClock.elapsedRealtime()
+                            setRecordingUi(v)
                         }
                     }
                     true
@@ -429,7 +445,7 @@ class MainActivity : Activity() {
             remainingSeconds = 30
             tvHomeTimer.visibility = View.VISIBLE
             tvHomeTimer.text = "正在听 · 剩余 30 秒"
-            tvHomeStatus.text = "正在听……松开按钮结束。"
+            tvHomeStatus.text = "正在录音……松开按钮结束。"
             handler.postDelayed(tick, 1000)
             handler.postDelayed(autoStop, MAX_RECORD_MS)
             true
@@ -445,6 +461,7 @@ class MainActivity : Activity() {
         if (!recording) return
         recording = false
         tapMode = false
+        clearRecordingUi()
         handler.removeCallbacks(tick)
         handler.removeCallbacks(autoStop)
         tvHomeTimer.visibility = View.GONE
@@ -475,6 +492,7 @@ class MainActivity : Activity() {
         if (!recording) return
         recording = false
         tapMode = false
+        clearRecordingUi()
         handler.removeCallbacks(tick)
         handler.removeCallbacks(autoStop)
         tvHomeTimer.visibility = View.GONE
@@ -498,6 +516,31 @@ class MainActivity : Activity() {
         } catch (_: Exception) {
         }
         recorder = null
+    }
+
+    // ---------- 录音按钮状态 ----------
+
+    /** 录音中：按钮变深绿实底、白字白麦克风，文字与无障碍说明同步。 */
+    private fun setRecordingUi(view: View) {
+        val button = view as? Button ?: return
+        activeHoldView = button
+        button.setBackgroundResource(R.drawable.bg_hold_recording)
+        button.setTextColor(Color.WHITE)
+        button.setCompoundDrawablesRelativeWithIntrinsicBounds(0, R.drawable.ic_mic_white, 0, 0)
+        button.setText(R.string.recording_state)
+        button.contentDescription = getString(R.string.recording_state)
+    }
+
+    /** 录音结束 / 取消后恢复白底绿字，图标与说明回到“按住说话”。 */
+    private fun clearRecordingUi() {
+        val button = activeHoldView ?: return
+        activeHoldView = null
+        val label = if (button.id == R.id.btn_hold_yue) "按住讲粤语" else "按住说普通话"
+        button.setBackgroundResource(R.drawable.bg_hold_white)
+        button.setTextColor(getColor(R.color.app_primary))
+        button.setCompoundDrawablesRelativeWithIntrinsicBounds(0, R.drawable.ic_mic_green, 0, 0)
+        button.text = label
+        button.contentDescription = label
     }
 
     private fun upload(file: File) {
@@ -537,7 +580,6 @@ class MainActivity : Activity() {
         tvFaceSource.text = lastSource
         tvFaceTranslated.text = lastTranslated
         cardResult.visibility = View.VISIBLE
-        btnReplay.visibility = View.VISIBLE
         tvHomeStatus.text = "转换完成。"
         updateResultMode()
 
@@ -556,14 +598,64 @@ class MainActivity : Activity() {
         faceResult.visibility = if (faceMode) View.VISIBLE else View.GONE
     }
 
+    /** 按当前播放状态切换按钮：播放中→暂停，暂停→继续，播完→重播。 */
+    private fun onPlaybackButtonClick() {
+        val url = lastAudioUrl ?: return
+        when (playState) {
+            PlayState.PLAYING -> {
+                player.pause()
+                playState = PlayState.PAUSED
+                tvPlayStatus.text = "已暂停，点继续播放接着听。"
+            }
+            PlayState.PAUSED -> {
+                player.resume()
+                playState = PlayState.PLAYING
+                tvPlayStatus.text = "正在播放译文……"
+            }
+            PlayState.ENDED, PlayState.NONE -> {
+                playAudio(url, measureLatency = false)
+                return
+            }
+        }
+        updatePlaybackUi()
+    }
+
+    /** 图标、文字、无障碍说明三者跟随同一个状态，避免互相矛盾。 */
+    private fun updatePlaybackUi() {
+        val (iconRes, label) = when (playState) {
+            PlayState.PLAYING -> R.drawable.ic_pause to getString(R.string.pause_audio)
+            PlayState.PAUSED -> R.drawable.ic_play to getString(R.string.resume_audio)
+            PlayState.ENDED -> R.drawable.ic_replay to getString(R.string.replay_audio)
+            PlayState.NONE -> R.drawable.ic_play to getString(R.string.play_audio)
+        }
+        btnReplay.setCompoundDrawablesRelativeWithIntrinsicBounds(iconRes, 0, 0, 0)
+        btnReplay.text = label
+        btnReplay.contentDescription = label
+        btnReplay.visibility = if (lastAudioUrl == null) View.GONE else View.VISIBLE
+        val tint = if (Prefs.highContrast(this)) Color.BLACK else getColor(R.color.app_primary)
+        btnReplay.compoundDrawableTintList = ColorStateList.valueOf(tint)
+    }
+
     private fun playAudio(url: String, measureLatency: Boolean) {
-        btnReplay.text = "▶ 重播"
+        playState = PlayState.PLAYING
+        updatePlaybackUi()
         tvPlayStatus.text = "正在播放译文……"
         player.playUrl(
             url,
-            onError = { message -> tvPlayStatus.text = message },
-            onComplete = { tvPlayStatus.text = "播放结束，可以点重播。" },
+            onError = { message ->
+                playState = PlayState.NONE
+                updatePlaybackUi()
+                tvPlayStatus.text = message
+            },
+            onComplete = {
+                playState = PlayState.ENDED
+                updatePlaybackUi()
+                tvPlayStatus.text = "播放结束，可以点重播。"
+            },
             onStarted = {
+                playState = PlayState.PLAYING
+                updatePlaybackUi()
+                tvPlayStatus.text = "正在播放译文……"
                 if (measureLatency && processStartedAt > 0) {
                     val ms = SystemClock.elapsedRealtime() - processStartedAt
                     tvLatency.text = "松手到第一声：$ms ms（整句处理，不是流式）"
@@ -723,6 +815,10 @@ class MainActivity : Activity() {
         tvFaceSource.setTextSize(TypedValue.COMPLEX_UNIT_SP, 24f * scale)
         tvFaceTranslated.setTextSize(TypedValue.COMPLEX_UNIT_SP, 26f * scale)
         tvHomeTimer.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f * scale)
+        // 底部标签随字号放大，但设上限，避免放大系统字体后挤成两行被截断
+        val navLabelSize = minOf(11f * scale, 12.5f)
+        intArrayOf(R.id.label_home, R.id.label_phrases, R.id.label_history, R.id.label_profile)
+            .forEach { findViewById<TextView>(it).setTextSize(TypedValue.COMPLEX_UNIT_SP, navLabelSize) }
         sceneTitles.forEach { it.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f * scale) }
         renderDaily()
         renderPhrases()
@@ -753,6 +849,7 @@ class MainActivity : Activity() {
         tvDailyScene.setTextColor(strong)
         if (daily != null) renderDaily()
         showPage(currentPage)
+        updatePlaybackUi()
         applyMode()
     }
 

@@ -11,4 +11,6 @@
     <color name="app_white">#FFFFFF</color>
     <color name="app_nav_pill">#E3EDE6</color>
     <color name="app_nav_unselected">#5A5448</color>
+    <color name="app_hold_recording">#DCEBE0</color>
+    <color name="app_hold_recording_border">#225A4C</color>
 </resources>

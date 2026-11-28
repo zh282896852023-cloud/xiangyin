@@ -35,4 +35,13 @@
     <string name="target_label_yue">译文（粤语）</string>
     <string name="waiting_record">等待录音……</string>
     <string name="waiting_translate">等待转换……</string>
+    <string name="nav_home">首页</string>
+    <string name="nav_phrases">常用语</string>
+    <string name="nav_history">历史</string>
+    <string name="nav_profile">我的</string>
+    <string name="play_audio">播放译文</string>
+    <string name="pause_audio">暂停</string>
+    <string name="resume_audio">继续播放</string>
+    <string name="replay_audio">重播</string>
+    <string name="recording_state">正在录音……松开按钮结束</string>
 </resources>

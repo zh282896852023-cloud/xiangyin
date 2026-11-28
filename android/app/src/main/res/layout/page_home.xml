@@ -380,7 +380,10 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="14dp"
-                android:text="▶ 重播"
+                android:drawableStart="@drawable/ic_play"
+                android:drawablePadding="8dp"
+                android:gravity="center"
+                android:text="@string/play_audio"
                 android:visibility="gone" />
 
             <TextView
