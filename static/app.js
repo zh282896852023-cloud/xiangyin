@@ -1074,7 +1074,9 @@ prepareMemo("mandarin", data.asr_text);
         document.getElementById("view-chat").dataset.currentMode = learning ? "learning" : "companion";
         document.documentElement.dataset.mode = learning ? "learning" : "companion";
         modeTitle.textContent = learning ? "粤学模式" : "粤伴生活";
-        modeSubtitle.textContent = learning ? "每日一句，边听边学，讲粤语更自然。" : "听得明白，讲得亲切，出门办事更安心。";
+        modeSubtitle.textContent = learning ? "每日一句，边听边学。" : "听粤语、讲需要，办事好开口。";
+        const sceneLocText = document.getElementById("scene-loc-text");
+        if (sceneLocText) sceneLocText.textContent = learning ? "广州 · 西关骑楼" : "广州 · 西关";
         for (const item of document.querySelectorAll(".mode-switch [data-mode]")) {
             const active = item.dataset.mode === (learning ? "learning" : "companion");
             item.classList.toggle("active", active);
@@ -1095,102 +1097,169 @@ prepareMemo("mandarin", data.asr_text);
         if (["companion", "learning"].includes(savedMode)) initialMode = savedMode;
     } catch { /* 默认长者模式 */ }
     applyMode(initialMode, false);
-    document.getElementById("young-translate-entry").addEventListener("click", () => {
-        document.getElementById("workspace").scrollIntoView({ behavior: "smooth", block: "start" });
-    });
-
-    // 一键求助：显示普通话原句与粤语大字；朗读内容始终取屏幕上的粤语句子。
-    const helpOverlay = document.getElementById("help-overlay");
-    const helpText = document.getElementById("help-overlay-text");
-    const helpYue = document.getElementById("help-overlay-yue");
-    const helpYuePlay = document.getElementById("help-yue-play");
-    const helpYueNote = document.getElementById("help-yue-note");
-    const helpScenarios = document.getElementById("help-scenarios");
-    const helpUnavailable = "暂时无法朗读粤语，请直接把屏幕给对方看。";
-    document.getElementById("help-toggle").addEventListener("click", () => {
-        helpScenarios.hidden = !helpScenarios.hidden;
-    });
-    function showHelp(button) {
-        stopDualPlayback();
-        helpText.textContent = button.dataset.help;
-        helpYue.textContent = button.dataset.yue || "";
-        helpYuePlay.dataset.audio = button.dataset.audio || "";
-        helpYueNote.textContent = "";
-        helpOverlay.hidden = false;
-        document.body.classList.add("big-card-open");
-        helpYuePlay.focus({ preventScroll: true });
-    }
-    for (const button of document.querySelectorAll("[data-help]")) {
-        button.addEventListener("click", () => showHelp(button));
-    }
-    helpYuePlay.addEventListener("click", async () => {
-        const text = helpYue.textContent.trim();
-        if (!text) return;
-        const audio = helpYuePlay.dataset.audio;
-        let ok = false;
-        try {
-            if (audio) ok = await playUrl(audio, helpYuePlay, helpYueNote);
-            if (!ok) ok = await speakText(text, "yue", helpYuePlay, helpYueNote);
-        } catch { ok = false; }
-        if (helpYue.textContent.trim() !== text) return;
-        if (!ok) {
-            helpYuePlay.textContent = helpYuePlay.dataset.idleLabel;
-            helpYuePlay.disabled = false;
-            helpYueNote.textContent = helpUnavailable;
+    // 需要帮助：左侧选一句，右侧大字语音卡
+    const helpData = [
+        { key: "slow", tag: "讲慢一点", sub: "对方说得太快", yue: "唔該，講慢少少。", zh: "麻烦您说慢一点。" },
+        { key: "look", tag: "帮我看一下", sub: "看不懂眼前的信息", yue: "唔該，幫我睇下呢個。", zh: "麻烦帮我看一下这个。" },
+        { key: "again", tag: "再说一遍", sub: "刚才没有听清楚", yue: "唔該，再講一次。", zh: "麻烦您再说一遍。" },
+    ];
+    const helpList = document.getElementById("help-list");
+    let helpCurrent = helpData[0];
+    function renderHelpCard(item) {
+        helpCurrent = item;
+        document.getElementById("help-yue-inline").textContent = item.yue;
+        document.getElementById("help-zh-inline").textContent = item.zh;
+        for (const button of helpList.querySelectorAll("[data-help-key]")) {
+            button.classList.toggle("active", button.dataset.helpKey === item.key);
         }
+    }
+    for (const item of helpData) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "mode-item";
+        button.dataset.helpKey = item.key;
+        const body = document.createElement("span");
+        body.className = "mode-item-body";
+        const strong = document.createElement("strong");
+        strong.textContent = item.tag;
+        const small = document.createElement("small");
+        small.textContent = item.sub;
+        body.append(strong, small);
+        const arrow = document.createElement("span");
+        arrow.className = "mode-item-arrow";
+        arrow.setAttribute("aria-hidden", "true");
+        arrow.textContent = "›";
+        button.append(body, arrow);
+        button.addEventListener("click", () => renderHelpCard(item));
+        helpList.append(button);
+    }
+    renderHelpCard(helpData[0]);
+    document.getElementById("help-play-inline").addEventListener("click", (event) => {
+        speakText(helpCurrent.yue, "yue", event.currentTarget);
     });
-    document.getElementById("help-back").addEventListener("click", () => {
-        helpOverlay.hidden = true;
-        document.body.classList.remove("big-card-open");
-        stopDualPlayback();
-        document.getElementById("help-toggle").focus();
+    document.getElementById("help-big-inline").addEventListener("click", () => {
+        openBigCard([
+            { label: "粤语", text: helpCurrent.yue },
+            { label: "普通话", text: helpCurrent.zh },
+        ]);
     });
 
-    // 四个生活入口
-    const noticePanel = document.getElementById("notice-panel");
-    const scenarioPanel = document.getElementById("scenario-panel");
-    const scenarioData = {
-        hospital: ["医院沟通", [
-            ["我头晕，想请医生看看。", "我頭暈，想請醫生睇下。"],
-            ["我对这个药过敏。", "我對呢隻藥過敏。"],
-            ["请问在哪里缴费取药？", "唔該，喺邊度交費攞藥？"],
-        ]],
-        shopping: ["买菜购物", [
-            ["这个多少钱？", "呢個幾多錢？"],
-            ["请帮我称一斤。", "唔該幫我秤一斤。"],
-            ["可以便宜一点吗？", "可唔可以平啲呀？"],
-        ]],
-        travel: ["出行问路", [
-            ["我应该在哪里下车？", "我應該喺邊度落車？"],
-            ["请问这路车去长寿路吗？", "唔該，呢路車去唔去長壽路？"],
-            ["到站请告诉我，谢谢。", "到站請話我知，唔該。"],
-        ]],
+    // 生活场景子页：医院沟通 / 买菜购物 / 出行问路
+    const hospitalData = {
+        express: { tag: "表达不适", items: [
+            { chip: "头晕", yue: "医生，我有啲头晕。", zh: "医生，我有点头晕。" },
+            { chip: "肚痛", yue: "医生，我个肚好痛。", zh: "医生，我肚子很痛。" },
+            { chip: "喉咙痛", yue: "医生，我喉咙好痛。", zh: "医生，我喉咙很痛。" },
+        ] },
+        listen: { tag: "听医生讲", items: [
+            { chip: "问症状", yue: "邊度唔舒服呀？", zh: "你哪里不舒服？" },
+            { chip: "问时间", yue: "幾時開始唔舒服呀？", zh: "什么时候开始不舒服的？" },
+            { chip: "问用药", yue: "有冇食緊藥呀？", zh: "你有在吃药吗？" },
+        ] },
+        tell: { tag: "我想告诉医生", items: [
+            { chip: "说明症状", yue: "我頭暈，想睇醫生。", zh: "我头晕，想看医生。" },
+            { chip: "说明过敏", yue: "我對呢隻藥過敏。", zh: "我对这种药过敏。" },
+            { chip: "询问取药", yue: "唔該，喺邊度交費攞藥？", zh: "请问在哪里缴费取药？" },
+        ] },
     };
-    function renderScenario(feature) {
-            const [title, phrases] = scenarioData[feature];
-            document.getElementById("scenario-title").textContent = title;
-            const list = document.getElementById("scenario-list");
-            list.replaceChildren();
-            for (const [zh, yue] of phrases) {
-                const group = document.createElement("div");
-                group.className = "scenario-card phrase-group";
-                const card = document.createElement("button");
-                card.type = "button";
-                card.className = "phrase-card";
-                card.textContent = `${yue}\n${zh}`;
-                card.addEventListener("click", () => openBigCard([{ label: "粤语", text: yue }, { label: "普通话", text: zh }]));
-                const play = document.createElement("button");
-                play.type = "button";
-                play.className = "voice-button";
-                play.textContent = "播放粤语";
-                const status = document.createElement("p");
-                status.setAttribute("role", "status");
-                play.addEventListener("click", () => speakText(yue, "yue", play, status));
-                group.append(card, play, status);
-                list.append(group);
-            }
+    let hospMode = "express";
+    let hospIndex = 0;
+    function renderHospital() {
+        const group = hospitalData[hospMode];
+        const item = group.items[hospIndex];
+        document.getElementById("hosp-tag").textContent = group.tag;
+        for (const button of document.querySelectorAll("[data-hosp-mode]")) {
+            button.classList.toggle("active", button.dataset.hospMode === hospMode);
+        }
+        const chips = document.getElementById("hosp-chips");
+        chips.replaceChildren();
+        group.items.forEach((entry, index) => {
+            const chip = document.createElement("button");
+            chip.type = "button";
+            chip.className = "chip";
+            chip.textContent = entry.chip;
+            chip.classList.toggle("active", index === hospIndex);
+            chip.addEventListener("click", () => { hospIndex = index; renderHospital(); });
+            chips.append(chip);
+        });
+        document.getElementById("hosp-yue").textContent = item.yue;
+        document.getElementById("hosp-zh").textContent = item.zh;
+        const play = document.getElementById("hosp-play");
+        play.dataset.text = item.zh;
+        play.dataset.lang = "zh";
     }
-    document.getElementById("scenario-back").hidden = true;
+    for (const button of document.querySelectorAll("[data-hosp-mode]")) {
+        button.addEventListener("click", () => { hospMode = button.dataset.hospMode; hospIndex = 0; renderHospital(); });
+    }
+    document.getElementById("hosp-big").addEventListener("click", () => {
+        openBigCard([
+            { label: "粤语", text: document.getElementById("hosp-yue").textContent },
+            { label: "普通话", text: document.getElementById("hosp-zh").textContent },
+        ]);
+    });
+    renderHospital();
+
+    const shoppingData = {
+        price: { tag: "问价格", yue: "呢个几多钱一斤呀？", jyutping: "ni1 go3 gei2 do1 cin2 jat1 gan1 aa3?", zh: "这个多少钱一斤？" },
+        name: { tag: "问名称", yue: "呢个叫咩名呀？", jyutping: "ni1 go3 giu3 me1 meng2 aa3?", zh: "这个叫什么名字？" },
+        weight: { tag: "问斤两", yue: "唔该帮我秤一斤。", jyutping: "m4 goi1 bong1 ngo5 cing3 jat1 gan1.", zh: "麻烦帮我称一斤。" },
+    };
+    let shopKey = "price";
+    function renderShopping() {
+        const item = shoppingData[shopKey];
+        document.getElementById("shop-tag").textContent = item.tag;
+        document.getElementById("shop-yue").textContent = item.yue;
+        document.getElementById("shop-jyutping").textContent = item.jyutping;
+        document.getElementById("shop-zh").textContent = item.zh;
+        const yueButton = document.getElementById("shop-play-yue");
+        yueButton.dataset.text = item.yue;
+        yueButton.dataset.lang = "yue";
+        const zhButton = document.getElementById("shop-play-zh");
+        zhButton.dataset.text = item.zh;
+        zhButton.dataset.lang = "zh";
+        for (const button of document.querySelectorAll("[data-shop]")) {
+            button.classList.toggle("active", button.dataset.shop === shopKey);
+        }
+    }
+    for (const button of document.querySelectorAll("[data-shop]")) {
+        button.addEventListener("click", () => { shopKey = button.dataset.shop; renderShopping(); });
+    }
+    renderShopping();
+
+    const travelQuestions = [
+        { tag: "问公交路线", yue: "唔該，我應該搭邊架巴士？", zh: "请问，我应该坐哪路公交车？" },
+        { tag: "问地铁入口", yue: "唔該，地鐵站入口喺邊度？", zh: "请问，地铁站入口在哪里？" },
+        { tag: "问下车地点", yue: "唔該，我喺邊個站落車呀？", zh: "请问，我在哪一站下车？" },
+    ];
+    (function renderTravel() {
+        const list = document.getElementById("travel-list");
+        list.replaceChildren();
+        for (const item of travelQuestions) {
+            const li = document.createElement("li");
+            li.className = "travel-item";
+            const body = document.createElement("div");
+            body.className = "travel-item-body";
+            const tag = document.createElement("p");
+            tag.className = "travel-item-tag";
+            tag.textContent = item.tag;
+            const yue = document.createElement("p");
+            yue.className = "travel-item-yue";
+            yue.textContent = item.yue;
+            const zh = document.createElement("p");
+            zh.className = "travel-item-zh";
+            zh.textContent = item.zh;
+            body.append(tag, yue, zh);
+            const play = document.createElement("button");
+            play.type = "button";
+            play.className = "voice-button";
+            play.dataset.lang = "yue";
+            play.dataset.text = item.yue;
+            play.textContent = "听粤语";
+            play.addEventListener("click", () => speakText(item.yue, "yue", play));
+            li.append(body, play);
+            list.append(li);
+        }
+    })();
 
     // 拍照通知：识别 → 可编辑核对 → 粤语讲解与有依据的注意事项
     const noticeImage = document.getElementById("notice-image");
@@ -1199,10 +1268,13 @@ prepareMemo("mandarin", data.asr_text);
     const noticeExplain = document.getElementById("notice-explain");
     const noticeOcrStatus = document.getElementById("notice-ocr-status");
     const noticeExplainStatus = document.getElementById("notice-explain-status");
+    document.getElementById("notice-edit").addEventListener("click", () => noticeText.focus());
     let noticePreviewUrl = "";
     noticeImage.addEventListener("change", () => {
         const file = noticeImage.files[0];
         noticeOcr.disabled = !file;
+        const empty = document.querySelector(".notice-photo-empty");
+        if (empty) empty.hidden = Boolean(file);
         if (!file) return;
         if (noticePreviewUrl) URL.revokeObjectURL(noticePreviewUrl);
         noticePreviewUrl = URL.createObjectURL(file);
@@ -1359,79 +1431,151 @@ prepareMemo("mandarin", data.asr_text);
         });
     }
     const featurePage = document.createElement("section");
-    featurePage.className = "view";
+    featurePage.className = "view feature-page";
     featurePage.hidden = true;
     views.chat.after(featurePage);
-    const backHome = document.createElement("button");
-    backHome.type = "button";
-    backHome.className = "text-button";
-    backHome.textContent = "← 返回首页";
-    featurePage.append(backHome);
+    const featureHero = document.createElement("section");
+    featureHero.className = "feature-hero";
+    const featureHeroTag = document.createElement("p");
+    featureHeroTag.className = "scene-loc";
+    featureHeroTag.textContent = "粤伴生活";
+    const featureTitle = document.createElement("h1");
+    featureTitle.className = "feature-title";
+    featureTitle.tabIndex = -1;
+    const featureSubtitle = document.createElement("p");
+    featureSubtitle.className = "feature-subtitle";
+    const featureArt = document.createElement("span");
+    featureArt.className = "scene-hero-art";
+    featureArt.setAttribute("aria-hidden", "true");
+    featureHero.append(featureHeroTag, featureTitle, featureSubtitle, featureArt);
+
+    const featureFooter = document.createElement("div");
+    featureFooter.className = "page-bar";
+    const featureBack = document.createElement("button");
+    featureBack.type = "button";
+    featureBack.className = "page-bar-path page-bar-back";
+    const featureFooterLink = document.createElement("button");
+    featureFooterLink.type = "button";
+    featureFooterLink.className = "page-bar-link";
+    featureFooter.append(featureBack, featureFooterLink);
+    featurePage.append(featureHero);
+
+    const featureMeta = {
+        "daily-card": { title: "每日一句", subtitle: "每天一句，慢慢讲，慢慢学。" },
+        workspace: { title: "语音翻译", subtitle: "按住说话，松开转换，两种方向都能用。" },
+        "quiz-card": { title: "听音猜乡音", subtitle: "听一句粤语，选出它的普通话意思。" },
+        "slang-card": { title: "粤语梗百科", subtitle: "看懂街坊常讲的地道表达。" },
+        "social-card": { title: "粤语社交翻译官", subtitle: "同一句话，换个场合讲。" },
+        "culture-card": { title: "广府文化与粤语", subtitle: "早茶、粤剧与骑楼故事。" },
+        notice: { title: "拍照听通知", subtitle: "拍下纸上的字，听一遍粤语通知。" },
+        hospital: { title: "医院沟通", subtitle: "把不舒服的地方讲清楚，也听懂医生的提问。" },
+        shopping: { title: "买菜购物", subtitle: "问价钱、讲斤两，在街市也能说得明白。" },
+        travel: { title: "出行问路", subtitle: "问方向、找车站，把要去的地方说清楚。" },
+        help: { title: "需要帮助", subtitle: "点选一句求助话，播放或放大给对方看。" },
+        translate: { title: "面对面翻译", subtitle: "你讲粤语，对方讲普通话，轮流按住说话。" },
+    };
+    const homeVisibleFeatures = new Set(["daily-card", "workspace"]);
     const features = new Map();
     let activeFeature = null;
+    let featureScrollY = 0;
     for (const button of document.querySelectorAll("[data-feature], [data-learning-target]")) {
         const learning = Boolean(button.dataset.learningTarget);
         const key = button.dataset.feature || button.dataset.learningTarget;
-        const panel = learning ? document.getElementById(key) : key === "notice" ? noticePanel : scenarioPanel;
-        panel.hidden = true;
-        features.set(key, { button, panel, learning });
+        const panel = learning ? document.getElementById(key) : document.getElementById(`${key}-panel`);
+        if (!panel) continue;
+        const homeHidden = !homeVisibleFeatures.has(key);
+        const existing = features.get(key);
+        if (existing) {
+            existing.button = button;
+        } else {
+            panel.hidden = homeHidden;
+            features.set(key, { button, panel, learning, homeHidden, slot: null });
+        }
         button.addEventListener("click", () => {
-            const url = new URL(location.href);
-            url.searchParams.set("feature", key);
-            window.history.pushState({ fromFeatureHome: true }, "", url);
-            renderFeatureRoute();
+            if (activeFeature?.panel === panel) return;
+            openFeature(key);
         });
+    }
+    function openFeature(key) {
+        const url = new URL(location.href);
+        url.searchParams.set("feature", key);
+        window.history.pushState({ fromFeatureHome: true }, "", url);
+        renderFeatureRoute();
+    }
+    function restoreActivePanel() {
+        if (!activeFeature?.slot) return;
+        activeFeature.slot.replaceWith(activeFeature.panel);
+        activeFeature.panel.hidden = activeFeature.homeHidden;
+        activeFeature.slot = null;
     }
     function closeFeature() {
         if (!activeFeature) return;
-        activeFeature.panel.hidden = true;
+        const trigger = activeFeature.button;
+        restoreActivePanel();
+        activeFeature = null;
         featurePage.hidden = true;
-        featurePage.classList.remove("active");
+        featurePage.classList.remove("active", "learning-feature-page");
+        delete featurePage.dataset.feature;
         views.chat.hidden = false;
         views.chat.classList.add("active");
         document.title = "咩都通";
-        activeFeature = null;
         const url = new URL(location.href);
         url.searchParams.delete("feature");
         window.history.replaceState(null, "", url);
+        window.scrollTo(0, featureScrollY);
+        trigger?.focus({ preventScroll: true });
     }
     function renderFeatureRoute() {
         const key = new URL(location.href).searchParams.get("feature");
         const entry = features.get(key);
         resetCompanionConfirmation();
         if (!entry) {
-            const trigger = activeFeature?.button;
             closeFeature();
-            trigger?.focus();
             return;
         }
-        if (activeFeature) activeFeature.panel.hidden = true;
+        if (!activeFeature) featureScrollY = window.scrollY;
+        else restoreActivePanel();
         activeFeature = entry;
         applyMode(entry.learning ? "learning" : "companion", false);
-        if (!entry.learning && key !== "notice") renderScenario(key);
         for (const view of Object.values(views)) {
             view.hidden = true;
             view.classList.remove("active");
         }
+        entry.slot = document.createComment(`feature-${key}`);
+        entry.panel.before(entry.slot);
         featurePage.append(entry.panel);
         entry.panel.hidden = false;
+        featurePage.dataset.feature = key;
+        featurePage.classList.toggle("learning-feature-page", entry.learning);
         featurePage.hidden = false;
         featurePage.classList.add("active");
-        const heading = entry.panel.querySelector("h2");
-        document.title = heading.textContent + " · 咩都通";
-        heading.tabIndex = -1;
-        heading.focus({ preventScroll: true });
+        const meta = featureMeta[key] || { title: "功能详情", subtitle: "" };
+        const modeLabel = entry.learning ? "粤学模式" : "粤伴生活";
+        featureHeroTag.textContent = modeLabel;
+        featureTitle.textContent = meta.title;
+        featureSubtitle.textContent = meta.subtitle;
+        document.title = `${meta.title} · 咩都通`;
+        featureBack.textContent = `← ${modeLabel} / ${meta.title}`;
+        if (entry.learning || key === "translate") {
+            featureFooterLink.textContent = "返回首页 →";
+            featureFooterLink.dataset.target = "home";
+        } else {
+            featureFooterLink.textContent = "面对面翻译 →";
+            featureFooterLink.dataset.target = "translate";
+        }
+        featurePage.append(featureFooter);
+        featureTitle.focus({ preventScroll: true });
         window.scrollTo(0, 0);
     }
-    backHome.addEventListener("click", () => {
+    function goBackHome() {
         if (window.history.state?.fromFeatureHome) window.history.back();
-        else renderFeatureHome();
-    });
-    function renderFeatureHome() {
-        const trigger = activeFeature.button;
-        closeFeature();
-        trigger.focus();
+        else closeFeature();
     }
+    featureBack.addEventListener("click", goBackHome);
+    featureFooterLink.addEventListener("click", () => {
+        if (featureFooterLink.dataset.target === "home") goBackHome();
+        else openFeature("translate");
+    });
     window.addEventListener("popstate", renderFeatureRoute);
     renderFeatureRoute();
     renderLearningHistory();
@@ -1656,11 +1800,11 @@ prepareMemo("mandarin", data.asr_text);
         if (["NotReadableError","TrackStartError"].includes(error?.name)) return "麦克风被其他程序占用，请关闭后重试";
         return "无法启动麦克风，请检查浏览器设置";
     }
-    function setupRecorder({ button, status, cantonese, idleLabel }) {
+    function setupRecorder({ button, status, cantonese, idleLabel, target }) {
         let state = "idle", stream = null, recorder = null, chunks = [], timer = 0;
         let startedAt = 0, pressed = false, requesting = false, interrupted = false, cancelled = false;
-        const direction = cantonese ? { source:"yue", target:"zh", original:recognizedText, translated:translatedText, audio:resultAudio, big:showBigCantonese, replay:document.getElementById("replay-cantonese"), memo:"cantonese", label:"粤语 → 普通话" }
-            : { source:"zh", target:"yue", original:recognizedTextMandarin, translated:translatedTextMandarin, audio:resultAudioMandarin, big:showBigMandarin, replay:document.getElementById("replay-mandarin"), memo:"mandarin", label:"普通话 → 粤语" };
+        const direction = target || (cantonese ? { source:"yue", target:"zh", original:recognizedText, translated:translatedText, audio:resultAudio, big:showBigCantonese, replay:document.getElementById("replay-cantonese"), memo:"cantonese", label:"粤语 → 普通话" }
+            : { source:"zh", target:"yue", original:recognizedTextMandarin, translated:translatedTextMandarin, audio:resultAudioMandarin, big:showBigMandarin, replay:document.getElementById("replay-mandarin"), memo:"mandarin", label:"普通话 → 粤语" });
         function setStatus(message, error = false) { status.textContent = message; status.classList.toggle("record-error", error); }
         function ready() {
             state = "idle"; pressed = false; button.disabled = false;
@@ -1723,10 +1867,11 @@ prepareMemo("mandarin", data.asr_text);
                 direction.original.textContent = data.asr_text;
                 direction.translated.textContent = data.translated_text;
                 direction.audio.src = data.audio_url;
-                direction.big.disabled = false; direction.replay.disabled = false;
+                if (direction.big) direction.big.disabled = false;
+                if (direction.replay) direction.replay.disabled = false;
                 remember(direction.label, data.translated_text, data.asr_text, data.audio_url);
-                prepareMemo(direction.memo, data.asr_text);
-                updateLatest(cantonese);
+                if (direction.memo) prepareMemo(direction.memo, data.asr_text);
+                if (!target) updateLatest(cantonese);
                 setStatus("转换完成"); safeElementPlay(direction.audio, status);
             } catch (error) { setStatus(error.message || "转换失败，请重试", true); }
             finally { ready(); }
@@ -1757,7 +1902,16 @@ prepareMemo("mandarin", data.asr_text);
     }
     setupRecorder({ button:document.getElementById("record-cantonese"), status:document.getElementById("record-status-cantonese"), cantonese:true });
     setupRecorder({ button:document.getElementById("record-mandarin"), status:document.getElementById("record-status-mandarin"), cantonese:false });
-    setupRecorder({ button:document.getElementById("elder-record"), status:document.getElementById("elder-record-status"), cantonese:true, idleLabel:"按住说话" });
+    const faceTargetYue = { source:"yue", target:"zh", original:document.getElementById("face-yue-original"), translated:document.getElementById("face-yue-translated"), audio:document.getElementById("face-audio-yue"), label:"粤语 → 普通话" };
+    const faceTargetZh = { source:"zh", target:"yue", original:document.getElementById("face-zh-original"), translated:document.getElementById("face-zh-translated"), audio:document.getElementById("face-audio-zh"), label:"普通话 → 粤语" };
+    setupRecorder({ button:document.getElementById("face-record-yue"), status:document.getElementById("face-status-yue"), cantonese:true, idleLabel:"按住说粤语", target:faceTargetYue });
+    setupRecorder({ button:document.getElementById("face-record-zh"), status:document.getElementById("face-status-zh"), cantonese:false, idleLabel:"按住说普通话", target:faceTargetZh });
+    for (const button of document.querySelectorAll(".speak-mini")) {
+        button.addEventListener("click", () => {
+            const textNode = document.getElementById(button.dataset.speak);
+            if (textNode) speakText(textNode.textContent, button.dataset.lang, button);
+        });
+    }
 
 });
 function renderMemoItems(container, items) {
