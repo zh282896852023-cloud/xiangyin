@@ -298,6 +298,10 @@ document.addEventListener("DOMContentLoaded", () => {
     for (const event of ["pause", "ended", "waiting", "emptied", "error"]) {
         resultAudio.addEventListener(event, () => waveform.classList.remove("playing"));
     }
+    for (const event of ["pause", "ended", "emptied"]) {
+        resultAudio.addEventListener(event, () => { resultAudio.playbackRate = 1; });
+        resultAudioMandarin.addEventListener(event, () => { resultAudioMandarin.playbackRate = 1; });
+    }
 
     resultAudioMandarin.addEventListener("playing", () => waveformMandarin.classList.add("playing"));
     for (const event of ["pause", "ended", "waiting", "emptied", "error"]) {
@@ -320,8 +324,8 @@ document.addEventListener("DOMContentLoaded", () => {
         tabMandarin.setAttribute("aria-pressed", String(!cantonese));
         panelCantonese.hidden = !cantonese;
         panelMandarin.hidden = cantonese;
-        if (!cantonese) resultAudio.pause();
-        if (cantonese) resultAudioMandarin.pause();
+        if (!cantonese) { resultAudio.pause(); resultAudio.playbackRate = 1; }
+        if (cantonese) { resultAudioMandarin.pause(); resultAudioMandarin.playbackRate = 1; }
     }
 
     tabCantonese.addEventListener("click", () => showDirection(true));
@@ -477,27 +481,12 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     const labels = { zh: "普通话", yue: "粤语" };
-    const replies = [
-        ["听明白了", "聽明啦"],
-        ["请再说一次", "唔該再講一次"],
-        ["请说慢一点", "唔該講慢啲"],
-    ];
+    let todoList = null;
+    const placeholders = ["等待语言转换……", "等待语音识别……"];
 
-    const replyActions = document.createElement("section");
-    replyActions.className = "workspace phrase-group";
-    const replyHeading = document.createElement("h2");
-    replyHeading.textContent = "一键回应";
-    replyActions.append(replyHeading);
-    for (const [zh, yue] of replies) {
-        replyActions.append(makeButton(zh, () => openBigCard([
-            { label: labels.zh, text: zh }, { label: labels.yue, text: yue },
-        ])));
-    }
-    views.chat.append(replyActions);
-
-    for (const [source, target, original, trigger, cardButton] of [
-        ["yue", "zh", recognizedText, convertAudio, showBigCantonese],
-        ["zh", "yue", recognizedTextMandarin, convertAudioMandarin, showBigMandarin],
+    for (const [source, target, original, trigger, cardButton, audio, translated] of [
+        ["yue", "zh", recognizedText, convertAudio, showBigCantonese, resultAudio, translatedText],
+        ["zh", "yue", recognizedTextMandarin, convertAudioMandarin, showBigMandarin, resultAudioMandarin, translatedTextMandarin],
     ]) {
         const editor = document.createElement("form");
         editor.className = "phrase-group";
@@ -516,14 +505,42 @@ document.addEventListener("DOMContentLoaded", () => {
                 input.focus();
             }
         });
-        cardButton.after(toggle, editor);
-        const sync = () => { toggle.disabled = cardButton.disabled; };
+        const actions = document.createElement("div");
+        actions.className = "result-actions";
+        actions.hidden = true;
+        const slowButton = makeButton("慢速重听", () => {
+            if (!audio.getAttribute("src")) return;
+            audio.playbackRate = 0.7;
+            audio.preservesPitch = true;
+            audio.webkitPreservesPitch = true;
+            audio.currentTime = 0;
+            const playing = audio.play();
+            if (playing) playing.catch(() => { audio.playbackRate = 1; });
+        });
+        let todoTimer = 0;
+        const todoButton = makeButton("加到待办", () => {
+            const text = translated.textContent.trim();
+            const message = !text || placeholders.includes(text)
+                ? "没有可加入的内容"
+                : todoList ? todoList.add(text) : "待办不可用";
+            todoButton.textContent = message;
+            clearTimeout(todoTimer);
+            todoTimer = setTimeout(() => { todoButton.textContent = "加到待办"; }, 1500);
+        });
+        actions.append(slowButton, todoButton);
+        cardButton.after(toggle, actions, editor);
+        const sync = () => {
+            toggle.disabled = cardButton.disabled;
+            actions.hidden = cardButton.disabled;
+        };
         sync();
         new MutationObserver(sync).observe(cardButton, { attributes: true, attributeFilter: ["disabled"] });
         trigger.addEventListener("click", () => {
             requestVersion += 1;
             editor.hidden = true;
             status.textContent = "";
+            actions.hidden = true;
+            audio.playbackRate = 1;
         });
         editor.addEventListener("submit", async (event) => {
             event.preventDefault();
@@ -659,10 +676,23 @@ document.addEventListener("DOMContentLoaded", () => {
         if (checklist) section.append(share);
         parent.append(section);
         render();
+        if (!checklist) return null;
+        return {
+            add(text) {
+                const value = String(text || "").trim();
+                if (!value) return "没有可加入的内容";
+                if (items.some((item) => item.values && item.values[0] === value)) return "已在待办里";
+                if (items.length >= 50) return "待办已满";
+                items.push({ values: [value], done: false });
+                save();
+                render();
+                return "已加入待办";
+            },
+        };
     }
 
     addLocalList(views.phrases, "我的短语", ["普通话", "粤语"], false);
-    addLocalList(views.history, "办事待办", ["待办事项"], true);
+    todoList = addLocalList(views.history, "办事待办", ["待办事项"], true);
 
     const saveImage = makeButton("保存为图片", () => {
         const canvas = document.createElement("canvas");

@@ -864,3 +864,13 @@ footer { font-size: calc(16px * var(--fs)); }
     .history-actions button { flex: 1 1 auto; }
     .font-choice { margin-right: 8px; }
 }
+
+.result-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 10px; }
+.result-actions[hidden] { display: none; }
+.result-actions .big-card-button {
+    flex: 1 1 140px;
+    width: auto;
+    min-height: 44px;
+    margin-bottom: 0;
+    font-size: calc(16px * var(--fs));
+}
