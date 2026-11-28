@@ -22,6 +22,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.RadioButton
 import android.widget.RadioGroup
+import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
@@ -54,7 +55,6 @@ class MainActivity : ModeActivity() {
     private lateinit var phraseContainer: LinearLayout
     private lateinit var helpContainer: LinearLayout
     private lateinit var historyContainer: LinearLayout
-    private lateinit var tvHistoryEmpty: TextView
     private lateinit var switchFace: Switch
     private lateinit var switchContrast: Switch
     private lateinit var modeCivic: TextView
@@ -66,6 +66,38 @@ class MainActivity : ModeActivity() {
     private lateinit var tvDailyMandarin: TextView
     private lateinit var tvDailyScene: TextView
     private lateinit var btnDailyPlay: Button
+
+    // 全局品牌栏 / 常用语筛选 / 历史标签
+    private lateinit var appHeader: View
+    private lateinit var brandMark: View
+    private lateinit var phrasesScroll: ScrollView
+    private lateinit var phraseHero: View
+    private lateinit var ivPhraseDeco: ImageView
+    private lateinit var chipAll: TextView
+    private lateinit var chipTravel: TextView
+    private lateinit var chipPolite: TextView
+    private var phraseFilter = "all"
+    private var phraseStatus: TextView? = null
+    private lateinit var tvHistoryTitle: TextView
+    private lateinit var tabAll: View
+    private lateinit var tabFav: View
+    private lateinit var tvTabAll: TextView
+    private lateinit var tvTabFav: TextView
+    private lateinit var tvCountAll: TextView
+    private lateinit var tvCountFav: TextView
+    private lateinit var ivTabAllIcon: ImageView
+    private lateinit var ivTabFavIcon: ImageView
+    private lateinit var underlineAll: View
+    private lateinit var underlineFav: View
+    private lateinit var historyEmpty: View
+    private lateinit var tvHistoryEmptyTitle: TextView
+    private lateinit var tvHistoryEmptyDesc: TextView
+    private lateinit var btnHistoryHome: View
+    private lateinit var ivHistoryArt: ImageView
+    private lateinit var historyScroll: ScrollView
+    private lateinit var historyHintRow: View
+    private lateinit var tvHistoryHint: TextView
+    private var historyFavOnly = false
 
     // 「我的」双页签设置页
     private lateinit var profileTvBrand: TextView
@@ -219,6 +251,8 @@ class MainActivity : ModeActivity() {
 
         initSettings()
         initNavigation()
+        initPhraseFilters()
+        initHistoryTabs()
         applyTheme()
 
         history = HistoryStore.load(this)
@@ -252,7 +286,33 @@ class MainActivity : ModeActivity() {
         phraseContainer = findViewById(R.id.phrase_container)
         helpContainer = findViewById(R.id.help_container)
         historyContainer = findViewById(R.id.history_container)
-        tvHistoryEmpty = findViewById(R.id.tv_history_empty)
+        appHeader = findViewById(R.id.app_header)
+        brandMark = findViewById(R.id.brand_mark)
+        phrasesScroll = findViewById(R.id.phrases_scroll)
+        phraseHero = findViewById(R.id.phrase_hero)
+        ivPhraseDeco = findViewById(R.id.iv_phrase_deco)
+        chipAll = findViewById(R.id.chip_all)
+        chipTravel = findViewById(R.id.chip_travel)
+        chipPolite = findViewById(R.id.chip_polite)
+        tvHistoryTitle = findViewById(R.id.tv_history_title)
+        tabAll = findViewById(R.id.tab_all)
+        tabFav = findViewById(R.id.tab_fav)
+        tvTabAll = findViewById(R.id.tv_tab_all)
+        tvTabFav = findViewById(R.id.tv_tab_fav)
+        tvCountAll = findViewById(R.id.tv_count_all)
+        tvCountFav = findViewById(R.id.tv_count_fav)
+        ivTabAllIcon = findViewById(R.id.iv_tab_all_icon)
+        ivTabFavIcon = findViewById(R.id.iv_tab_fav_icon)
+        underlineAll = findViewById(R.id.underline_all)
+        underlineFav = findViewById(R.id.underline_fav)
+        historyEmpty = findViewById(R.id.history_empty)
+        tvHistoryEmptyTitle = findViewById(R.id.tv_history_empty_title)
+        tvHistoryEmptyDesc = findViewById(R.id.tv_history_empty_desc)
+        btnHistoryHome = findViewById(R.id.btn_history_home)
+        ivHistoryArt = findViewById(R.id.iv_history_art)
+        historyScroll = findViewById(R.id.history_scroll)
+        historyHintRow = findViewById(R.id.history_hint_row)
+        tvHistoryHint = findViewById(R.id.tv_history_hint)
         switchFace = findViewById(R.id.switch_face)
         switchContrast = findViewById(R.id.switch_contrast)
         sectionCivic = findViewById(R.id.section_civic)
@@ -311,6 +371,8 @@ class MainActivity : ModeActivity() {
     private fun showPage(index: Int) {
         clearPendingAction()
         currentPage = index
+        // 「我的」保留自己的品牌页头，其余页共用固定顶部品牌栏。
+        appHeader.visibility = if (index == 3) View.GONE else View.VISIBLE
         val pageIds = intArrayOf(R.id.page_home, R.id.page_phrases, R.id.page_history, R.id.page_profile)
         val iconIds = intArrayOf(R.id.icon_home, R.id.icon_phrases, R.id.icon_history, R.id.icon_profile)
         val labelIds = intArrayOf(R.id.label_home, R.id.label_phrases, R.id.label_history, R.id.label_profile)
@@ -969,44 +1031,133 @@ class MainActivity : ModeActivity() {
 
     // ---------- 常用语 / 求助卡 ----------
 
+    private fun initPhraseFilters() {
+        chipAll.setOnClickListener { setPhraseFilter("all") }
+        chipTravel.setOnClickListener { setPhraseFilter("travel") }
+        chipPolite.setOnClickListener { setPhraseFilter("polite") }
+    }
+
+    private fun setPhraseFilter(filter: String) {
+        if (phraseFilter == filter) return
+        phraseFilter = filter
+        renderPhrases()
+    }
+
     private fun renderPhrases() {
         val scale = Prefs.fontScale(this)
         val palette = Theme.palette(this)
+        val contrast = palette.highContrast
+        val accent = palette.accent
+        val cardBg = if (contrast) Color.WHITE else palette.card
+        val border = if (contrast) Color.BLACK else palette.border
+        val textColor = if (contrast) Color.BLACK else palette.text
+        val titleColor = if (contrast) Color.BLACK else palette.title
+        val muted = if (contrast) Color.parseColor("#222222") else palette.muted
+        val scrollY = phrasesScroll.scrollY
+        phraseStatus = null
 
-        phraseContainer.removeAllViews()
-        for (phrase in LocalContent.phrases) {
-            val item = layoutInflater.inflate(R.layout.item_phrase, phraseContainer, false)
-            val zh = item.findViewById<TextView>(R.id.tv_mandarin)
-            val yue = item.findViewById<TextView>(R.id.tv_cantonese)
-            zh.text = disp(phrase.mandarin)
-            yue.text = disp(phrase.cantonese)
-            zh.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f * scale)
-            yue.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f * scale)
-            val textColor = if (palette.highContrast) Color.BLACK else palette.text
-            zh.setTextColor(textColor)
-            yue.setTextColor(textColor)
-            bindAction(item.findViewById(R.id.btn_play_zh), "听普通话", R.raw.prompt_play_zh) {
-                player.playRaw(this, phrase.mandarinAudio, onError = { showToast(it) })
-            }
-            bindAction(item.findViewById(R.id.btn_play_yue), "听粤语", R.raw.prompt_play_yue) {
-                player.playRaw(this, phrase.cantoneseAudio, onError = { showToast(it) })
-            }
-            phraseContainer.addView(item)
+        phraseHero.setBackgroundColor(if (contrast) Color.WHITE else palette.illustrationLight)
+        ivPhraseDeco.setImageResource(if (homeMode == "civic") R.drawable.ic_steamer else R.drawable.ic_qilou_deco)
+        ivPhraseDeco.alpha = 0.45f
+        findViewById<TextView>(R.id.tv_phrase_eyebrow).apply {
+            text = disp(if (homeMode == "civic") "粤伴生活" else "粤学模式")
+            setTextColor(accent)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f * scale)
         }
+        findViewById<TextView>(R.id.tv_phrase_title).apply {
+            text = disp("常用语")
+            setTextColor(titleColor)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 30f * scale)
+        }
+        findViewById<TextView>(R.id.tv_phrase_subtitle).apply {
+            text = disp(if (homeMode == "civic") "普通话与粤语对照" else "粤语原句 · 粤拼对照")
+            setTextColor(muted)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f * scale)
+        }
+        findViewById<TextView>(R.id.tv_help_title).apply {
+            text = disp("求助卡")
+            setTextColor(titleColor)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f * scale)
+        }
+        findViewById<TextView>(R.id.tv_help_subtitle).apply {
+            text = disp("点一张卡，全屏大字给对方看。")
+            setTextColor(muted)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f * scale)
+        }
+
+        styleChip(chipAll, phraseFilter == "all", 0)
+        styleChip(chipTravel, phraseFilter == "travel", R.drawable.ic_travel)
+        styleChip(chipPolite, phraseFilter == "polite", R.drawable.ic_polite)
+
+        val civic = homeMode == "civic"
+        val showJyutping = Prefs.showJyutping(this)
+        phraseContainer.removeAllViews()
+        LocalContent.phrases
+            .filter { phraseFilter == "all" || it.category == phraseFilter }
+            .forEach { phrase ->
+                val item = layoutInflater.inflate(R.layout.item_phrase, phraseContainer, false)
+                item.background = Theme.rectStroke(this, cardBg, border, 1, 6)
+
+                val scene = item.findViewById<TextView>(R.id.tv_phrase_scene)
+                scene.text = disp(phrase.scene)
+                scene.setTextColor(accent)
+                scene.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f * scale)
+                scene.setCompoundDrawablesRelativeWithIntrinsicBounds(
+                    if (phrase.category == "polite") R.drawable.ic_polite else R.drawable.ic_travel,
+                    0, 0, 0,
+                )
+                scene.compoundDrawableTintList = ColorStateList.valueOf(accent)
+
+                item.findViewById<TextView>(R.id.tv_cantonese).apply {
+                    text = disp(phrase.cantonese)
+                    setTextColor(titleColor)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, minOf(23f * scale, 28f))
+                }
+                item.findViewById<TextView>(R.id.tv_phrase_jyutping).apply {
+                    text = phrase.jyutping
+                    setTextColor(accent)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f * scale)
+                    visibility =
+                        if (showJyutping && phrase.jyutping.isNotBlank()) View.VISIBLE else View.GONE
+                }
+                item.findViewById<TextView>(R.id.tv_mandarin).apply {
+                    text = disp(phrase.mandarin)
+                    setTextColor(textColor)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f * scale)
+                }
+                item.findViewById<View>(R.id.phrase_divider).setBackgroundColor(palette.divider)
+
+                val status = item.findViewById<TextView>(R.id.tv_phrase_status)
+                status.setTextColor(muted)
+                status.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f * scale)
+
+                val yueBtn = item.findViewById<Button>(R.id.btn_play_yue)
+                val zhBtn = item.findViewById<Button>(R.id.btn_play_zh)
+                stylePlayButton(yueBtn, true, cardBg)
+                stylePlayButton(zhBtn, false, cardBg)
+                yueBtn.text = disp(if (civic) "播粤语" else "听粤语")
+                zhBtn.text = disp(if (civic) "播普通话" else "听普通话")
+                bindAction(yueBtn, if (civic) "播粤语" else "听粤语", R.raw.prompt_play_yue) {
+                    playPhrase(phrase.cantoneseAudio, status, "粤语")
+                }
+                bindAction(zhBtn, if (civic) "播普通话" else "听普通话", R.raw.prompt_play_zh) {
+                    playPhrase(phrase.mandarinAudio, status, "普通话")
+                }
+                phraseContainer.addView(item)
+            }
 
         helpContainer.removeAllViews()
         LocalContent.helpCards.forEachIndexed { index, card ->
             val item = layoutInflater.inflate(R.layout.item_help_entry, helpContainer, false)
+            item.background = Theme.rectStroke(this, cardBg, border, 1, 6)
             val zh = item.findViewById<TextView>(R.id.tv_help_zh)
             val yue = item.findViewById<TextView>(R.id.tv_help_yue)
             zh.text = disp(card.mandarin)
             yue.text = disp(card.cantonese)
             zh.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f * scale)
             yue.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f * scale)
-            val titleColor = if (palette.highContrast) Color.BLACK else palette.text
-            val subColor = if (palette.highContrast) Color.parseColor("#222222") else palette.muted
             zh.setTextColor(titleColor)
-            yue.setTextColor(subColor)
+            yue.setTextColor(muted)
             val prompt = when (index) {
                 0 -> R.raw.prompt_help_card_general
                 1 -> R.raw.prompt_help_card_lost
@@ -1020,40 +1171,207 @@ class MainActivity : ModeActivity() {
             }
             helpContainer.addView(item)
         }
+
+        phrasesScroll.post { phrasesScroll.scrollTo(0, scrollY) }
+    }
+
+    private fun styleChip(chip: TextView, selected: Boolean, iconRes: Int) {
+        val palette = Theme.palette(this)
+        chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, minOf(15f * Prefs.fontScale(this), 18f))
+        chip.background = if (selected) {
+            Theme.rect(this, palette.accent, 12)
+        } else {
+            Theme.rectStroke(
+                this,
+                if (palette.highContrast) Color.WHITE else palette.card,
+                if (palette.highContrast) Color.BLACK else palette.border,
+                1, 12,
+            )
+        }
+        chip.setTextColor(
+            if (selected) Color.WHITE else if (palette.highContrast) Color.BLACK else palette.text
+        )
+        chip.typeface = if (selected) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+        if (iconRes != 0) {
+            chip.setCompoundDrawablesRelativeWithIntrinsicBounds(iconRes, 0, 0, 0)
+            chip.compoundDrawableTintList =
+                ColorStateList.valueOf(if (selected) Color.WHITE else palette.accent)
+        } else {
+            chip.setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, 0, 0)
+        }
+        chip.isSelected = selected
+    }
+
+    private fun stylePlayButton(button: Button, primary: Boolean, cardBg: Int) {
+        val palette = Theme.palette(this)
+        val scale = Prefs.fontScale(this)
+        button.background = if (primary) {
+            Theme.rect(this, palette.accent, 8)
+        } else {
+            Theme.rectStroke(this, cardBg, palette.accent, 1, 8)
+        }
+        button.setTextColor(
+            when {
+                primary -> Color.WHITE
+                palette.highContrast -> Color.BLACK
+                else -> palette.text
+            }
+        )
+        button.setTextSize(TypedValue.COMPLEX_UNIT_SP, minOf(15f * scale, 18f))
+        button.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_speaker_white, 0, 0, 0)
+        button.compoundDrawableTintList =
+            ColorStateList.valueOf(if (primary) Color.WHITE else palette.accent)
+    }
+
+    private fun playPhrase(audioRes: Int, status: TextView, label: String) {
+        phraseStatus?.let { if (it !== status) it.visibility = View.GONE }
+        phraseStatus = status
+        status.visibility = View.VISIBLE
+        status.text = disp("正在播放${label}…")
+        player.playRaw(
+            this,
+            audioRes,
+            onError = { message -> status.text = disp(message) },
+            onComplete = { status.text = disp("播放结束，可再次播放。") },
+            onStarted = { status.text = disp("正在播放${label}…") },
+        )
     }
 
     // ---------- 历史 ----------
 
+    private fun initHistoryTabs() {
+        tabAll.setOnClickListener {
+            if (!historyFavOnly) return@setOnClickListener
+            historyFavOnly = false
+            renderHistory()
+        }
+        tabFav.setOnClickListener {
+            if (historyFavOnly) return@setOnClickListener
+            historyFavOnly = true
+            renderHistory()
+        }
+        bindAction(btnHistoryHome, "去首页翻译", R.raw.prompt_nav_home) { showPage(0) }
+    }
+
     private fun renderHistory() {
         val scale = Prefs.fontScale(this)
         val palette = Theme.palette(this)
-        historyContainer.removeAllViews()
-        tvHistoryEmpty.visibility = if (history.isEmpty()) View.VISIBLE else View.GONE
+        val contrast = palette.highContrast
+        val accent = palette.accent
+        val titleColor = if (contrast) Color.BLACK else palette.title
+        val textColor = if (contrast) Color.BLACK else palette.text
+        val muted = if (contrast) Color.parseColor("#222222") else palette.muted
+        val cardBg = if (contrast) Color.WHITE else palette.card
+        val border = if (contrast) Color.BLACK else palette.border
+        val divider = if (contrast) Color.parseColor("#BBBBBB") else palette.divider
+        val scrollY = historyScroll.scrollY
 
-        val timeFormat = SimpleDateFormat("MM-dd HH:mm", Locale.getDefault())
-        for (entry in history) {
-            val item = layoutInflater.inflate(R.layout.item_history, historyContainer, false)
-            item.findViewById<TextView>(R.id.tv_history_meta).text =
-                "${disp(entry.direction)} · ${timeFormat.format(Date(entry.time))}"
-            val source = item.findViewById<TextView>(R.id.tv_history_source)
-            val translated = item.findViewById<TextView>(R.id.tv_history_translated)
-            source.text = disp(entry.source)
-            translated.text = disp(entry.translated)
-            source.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f * scale)
-            translated.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f * scale)
-            source.setTextColor(palette.muted)
-            translated.setTextColor(palette.text)
+        tvHistoryTitle.setTextColor(titleColor)
+        tvHistoryTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 30f * scale)
 
-            val star = item.findViewById<TextView>(R.id.btn_star)
-            star.text = if (entry.favorite) disp("★ 已收藏") else disp("☆ 收藏")
-            val favoriteLabel = if (entry.favorite) "取消收藏" else "收藏"
-            val favoritePrompt = if (entry.favorite) R.raw.prompt_unfavorite else R.raw.prompt_favorite
-            bindAction(star, favoriteLabel, favoritePrompt) { toggleFavorite(entry.id) }
-            bindAction(item.findViewById(R.id.btn_delete), "删除", R.raw.prompt_delete) {
-                deleteHistory(entry.id)
-            }
-            historyContainer.addView(item)
+        tvCountAll.text = history.size.toString()
+        tvCountFav.text = history.count { it.favorite }.toString()
+        listOf(tvCountAll, tvCountFav).forEach {
+            it.background = Theme.rect(this, palette.selectedBg, 999)
+            it.setTextColor(accent)
+            it.setTextSize(TypedValue.COMPLEX_UNIT_SP, minOf(12f * scale, 14f))
         }
+        styleHistoryTab(tabAll, tvTabAll, ivTabAllIcon, underlineAll, !historyFavOnly, scale)
+        styleHistoryTab(tabFav, tvTabFav, ivTabFavIcon, underlineFav, historyFavOnly, scale)
+
+        val list = if (historyFavOnly) history.filter { it.favorite } else history.toList()
+        val empty = list.isEmpty()
+        historyEmpty.visibility = if (empty) View.VISIBLE else View.GONE
+        historyContainer.visibility = if (empty) View.GONE else View.VISIBLE
+        historyHintRow.visibility = if (empty) View.VISIBLE else View.GONE
+        tvHistoryHint.setTextColor(muted)
+        tvHistoryHint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f * scale)
+        findViewById<ImageView>(R.id.iv_history_hint_star).imageTintList =
+            ColorStateList.valueOf(accent)
+
+        if (empty) {
+            tvHistoryEmptyTitle.text = disp(if (historyFavOnly) "还没有收藏记录" else "还没有翻译记录")
+            tvHistoryEmptyTitle.setTextColor(textColor)
+            tvHistoryEmptyTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 23f * scale)
+            tvHistoryEmptyDesc.text = disp(
+                if (historyFavOnly) "点亮记录旁的星标，收藏的记录会保存在这里。"
+                else "翻译成功后，原文和译文会保存在这里。"
+            )
+            tvHistoryEmptyDesc.setTextColor(muted)
+            tvHistoryEmptyDesc.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f * scale)
+            findViewById<TextView>(R.id.tv_history_home_label).apply {
+                text = disp("去首页翻译")
+                setTextColor(Color.WHITE)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f * scale)
+            }
+            btnHistoryHome.background = Theme.rect(this, accent, 10)
+            findViewById<View>(R.id.paper_back).background =
+                Theme.rectStroke(this, palette.illustrationLight, border, 1, 8)
+            findViewById<View>(R.id.paper_mid).background =
+                Theme.rectStroke(this, palette.selectedBg, border, 1, 8)
+            findViewById<View>(R.id.paper_front).background =
+                Theme.rectStroke(this, cardBg, border, 1, 8)
+            findViewById<ImageView>(R.id.iv_history_clip).imageTintList =
+                ColorStateList.valueOf(accent)
+            ivHistoryArt.setImageResource(
+                if (homeMode == "civic") R.drawable.ic_steamer else R.drawable.ic_qilou_deco
+            )
+        } else {
+            historyContainer.removeAllViews()
+            val timeFormat = SimpleDateFormat("MM-dd HH:mm", Locale.getDefault())
+            for (entry in list) {
+                val item = layoutInflater.inflate(R.layout.item_history, historyContainer, false)
+                item.background = Theme.rectStroke(this, cardBg, border, 1, 6)
+                item.findViewById<TextView>(R.id.tv_history_meta).apply {
+                    text = "${disp(entry.direction)} · ${timeFormat.format(Date(entry.time))}"
+                    setTextColor(muted)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f * scale)
+                }
+                item.findViewById<View>(R.id.history_item_divider).setBackgroundColor(divider)
+                val source = item.findViewById<TextView>(R.id.tv_history_source)
+                val translated = item.findViewById<TextView>(R.id.tv_history_translated)
+                source.text = disp(entry.source)
+                translated.text = disp(entry.translated)
+                source.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f * scale)
+                translated.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f * scale)
+                source.setTextColor(muted)
+                translated.setTextColor(textColor)
+
+                val star = item.findViewById<TextView>(R.id.btn_star)
+                star.text = if (entry.favorite) disp("★ 已收藏") else disp("☆ 收藏")
+                star.setTextColor(accent)
+                star.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f * scale)
+                val favoriteLabel = if (entry.favorite) "取消收藏" else "收藏"
+                val favoritePrompt =
+                    if (entry.favorite) R.raw.prompt_unfavorite else R.raw.prompt_favorite
+                bindAction(star, favoriteLabel, favoritePrompt) { toggleFavorite(entry.id) }
+                val delete = item.findViewById<TextView>(R.id.btn_delete)
+                delete.setTextColor(muted)
+                delete.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f * scale)
+                bindAction(delete, "删除", R.raw.prompt_delete) { deleteHistory(entry.id) }
+                historyContainer.addView(item)
+            }
+        }
+        historyScroll.post { historyScroll.scrollTo(0, scrollY) }
+    }
+
+    private fun styleHistoryTab(
+        tab: View,
+        label: TextView,
+        icon: ImageView,
+        underline: View,
+        selected: Boolean,
+        scale: Float,
+    ) {
+        val palette = Theme.palette(this)
+        label.text = disp(if (tab === tabAll) "全部记录" else "已收藏")
+        label.setTextColor(if (selected) palette.accent else palette.muted)
+        label.typeface = if (selected) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+        label.setTextSize(TypedValue.COMPLEX_UNIT_SP, minOf(15f * scale, 19f))
+        icon.imageTintList = ColorStateList.valueOf(if (selected) palette.accent else palette.muted)
+        underline.visibility = if (selected) View.VISIBLE else View.INVISIBLE
+        underline.setBackgroundColor(palette.accent)
+        tab.isSelected = selected
     }
 
     private fun toggleFavorite(id: Long) {
@@ -1463,9 +1781,11 @@ class MainActivity : ModeActivity() {
         tvFaceSource.setTextSize(TypedValue.COMPLEX_UNIT_SP, 24f * scale)
         tvFaceTranslated.setTextSize(TypedValue.COMPLEX_UNIT_SP, 26f * scale)
         tvHomeTimer.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f * scale)
-        findViewById<TextView>(R.id.tv_brand).setTextSize(TypedValue.COMPLEX_UNIT_SP, 24f * scale)
-        modeCivic.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f * scale)
-        modeLearn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f * scale)
+        findViewById<TextView>(R.id.tv_brand).setTextSize(
+            TypedValue.COMPLEX_UNIT_SP, minOf(24f * scale, 26f)
+        )
+        modeCivic.setTextSize(TypedValue.COMPLEX_UNIT_SP, minOf(13f * scale, 16f))
+        modeLearn.setTextSize(TypedValue.COMPLEX_UNIT_SP, minOf(13f * scale, 16f))
         findViewById<TextView>(R.id.btn_help).setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f * scale)
         findViewById<TextView>(R.id.tv_translation_title).setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f * scale)
         findViewById<TextView>(R.id.tv_translation_hint).setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f * scale)
@@ -1503,6 +1823,16 @@ class MainActivity : ModeActivity() {
         val palette = Theme.palette(this)
         findViewById<View>(R.id.main_root).setBackgroundColor(palette.background)
         findViewById<View>(R.id.bottom_nav).setBackgroundColor(palette.surface)
+        appHeader.setBackgroundColor(palette.surface)
+        brandMark.backgroundTintList = ColorStateList.valueOf(palette.accent)
+        findViewById<View>(R.id.header_divider).setBackgroundColor(palette.divider)
+        window.statusBarColor = palette.surface
+        var uiFlags = window.decorView.systemUiVisibility or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            window.navigationBarColor = palette.background
+            uiFlags = uiFlags or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        }
+        window.decorView.systemUiVisibility = uiFlags
         val strong = palette.text
         val muted = palette.muted
         val accent = palette.accent
@@ -1543,7 +1873,6 @@ class MainActivity : ModeActivity() {
             refreshHomeRecordLabels()
         }
         tvHomeTimer.setTextColor(accent)
-        tvHistoryEmpty.setTextColor(muted)
         if (daily != null) renderDaily()
         renderPhrases()
         renderHistory()
