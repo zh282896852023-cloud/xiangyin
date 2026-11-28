@@ -1,16 +1,20 @@
-const CACHE = "meyeh-dual-v6";
+const CACHE = "meyeh-dual-v8";
 const ASSETS = [
   "/", "/static/style.css", "/static/app.js", "/static/manifest.webmanifest",
   "/static/images/guangfu-bg.png",
   "/static/images/bg-learning.png", "/static/images/bg-companion.png",
   "/static/icons/feature-notice.svg", "/static/icons/feature-hospital.svg",
   "/static/icons/feature-shopping.svg", "/static/icons/feature-travel.svg",
+  "/static/icons/learn-listen.svg", "/static/icons/learn-slang.svg",
+  "/static/icons/learn-social.svg", "/static/icons/learn-culture.svg",
   "/static/icons/nav-home.png", "/static/icons/nav-phrases.png",
   "/static/icons/nav-history.png", "/static/icons/nav-user.png",
   "/static/icons/control-mic.svg", "/static/icons/control-upload.svg",
   "/static/icons/control-switch.svg", "/static/icons/control-play.svg",
   "/static/audio/phrase-1.wav", "/static/audio/phrase-2.wav", "/static/audio/phrase-3.wav",
-  "/static/audio/phrase-4.wav", "/static/audio/phrase-5.wav", "/static/audio/phrase-6.wav"
+  "/static/audio/phrase-4.wav", "/static/audio/phrase-5.wav", "/static/audio/phrase-6.wav",
+  "/static/audio/phrase-zh-1.wav", "/static/audio/phrase-zh-2.wav", "/static/audio/phrase-zh-3.wav",
+  "/static/audio/phrase-zh-4.wav", "/static/audio/phrase-zh-5.wav", "/static/audio/phrase-zh-6.wav"
 ];
 
 self.addEventListener("install", (event) => {

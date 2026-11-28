@@ -37,6 +37,7 @@ document.addEventListener("DOMContentLoaded", () => {
     };
 
     function showView(name) {
+        closeFeature();
         for (const [key, view] of Object.entries(views)) {
             const isActive = key === name;
             view.hidden = !isActive;
@@ -1065,6 +1066,7 @@ prepareMemo("mandarin", data.asr_text);
     const modeTitle = document.getElementById("mode-title");
     const modeSubtitle = document.getElementById("mode-subtitle");
     function applyMode(mode, save = true) {
+        if (save) closeFeature();
         resetCompanionConfirmation();
         const learning = mode === "learning";
         document.getElementById("companion-home").hidden = learning;
@@ -1164,15 +1166,7 @@ prepareMemo("mandarin", data.asr_text);
             ["到站请告诉我，谢谢。", "到站請話我知，唔該。"],
         ]],
     };
-    for (const tile of document.querySelectorAll("[data-feature]")) {
-        tile.addEventListener("click", () => {
-            const feature = tile.dataset.feature;
-            noticePanel.hidden = feature !== "notice";
-            scenarioPanel.hidden = feature === "notice";
-            if (feature === "notice") {
-                noticePanel.scrollIntoView({ behavior: "smooth", block: "start" });
-                return;
-            }
+    function renderScenario(feature) {
             const [title, phrases] = scenarioData[feature];
             document.getElementById("scenario-title").textContent = title;
             const list = document.getElementById("scenario-list");
@@ -1195,10 +1189,8 @@ prepareMemo("mandarin", data.asr_text);
                 group.append(card, play, status);
                 list.append(group);
             }
-            scenarioPanel.scrollIntoView({ behavior: "smooth", block: "start" });
-        });
     }
-    document.getElementById("scenario-back").addEventListener("click", () => { scenarioPanel.hidden = true; });
+    document.getElementById("scenario-back").hidden = true;
 
     // 拍照通知：识别 → 可编辑核对 → 粤语讲解与有依据的注意事项
     const noticeImage = document.getElementById("notice-image");
@@ -1366,11 +1358,82 @@ prepareMemo("mandarin", data.asr_text);
             }
         });
     }
-    for (const button of document.querySelectorAll("[data-learning-target]")) {
+    const featurePage = document.createElement("section");
+    featurePage.className = "view";
+    featurePage.hidden = true;
+    views.chat.after(featurePage);
+    const backHome = document.createElement("button");
+    backHome.type = "button";
+    backHome.className = "text-button";
+    backHome.textContent = "← 返回首页";
+    featurePage.append(backHome);
+    const features = new Map();
+    let activeFeature = null;
+    for (const button of document.querySelectorAll("[data-feature], [data-learning-target]")) {
+        const learning = Boolean(button.dataset.learningTarget);
+        const key = button.dataset.feature || button.dataset.learningTarget;
+        const panel = learning ? document.getElementById(key) : key === "notice" ? noticePanel : scenarioPanel;
+        panel.hidden = true;
+        features.set(key, { button, panel, learning });
         button.addEventListener("click", () => {
-            document.getElementById(button.dataset.learningTarget).scrollIntoView({ behavior: "smooth", block: "start" });
+            const url = new URL(location.href);
+            url.searchParams.set("feature", key);
+            window.history.pushState({ fromFeatureHome: true }, "", url);
+            renderFeatureRoute();
         });
     }
+    function closeFeature() {
+        if (!activeFeature) return;
+        activeFeature.panel.hidden = true;
+        featurePage.hidden = true;
+        featurePage.classList.remove("active");
+        views.chat.hidden = false;
+        views.chat.classList.add("active");
+        document.title = "咩都通";
+        activeFeature = null;
+        const url = new URL(location.href);
+        url.searchParams.delete("feature");
+        window.history.replaceState(null, "", url);
+    }
+    function renderFeatureRoute() {
+        const key = new URL(location.href).searchParams.get("feature");
+        const entry = features.get(key);
+        resetCompanionConfirmation();
+        if (!entry) {
+            const trigger = activeFeature?.button;
+            closeFeature();
+            trigger?.focus();
+            return;
+        }
+        if (activeFeature) activeFeature.panel.hidden = true;
+        activeFeature = entry;
+        applyMode(entry.learning ? "learning" : "companion", false);
+        if (!entry.learning && key !== "notice") renderScenario(key);
+        for (const view of Object.values(views)) {
+            view.hidden = true;
+            view.classList.remove("active");
+        }
+        featurePage.append(entry.panel);
+        entry.panel.hidden = false;
+        featurePage.hidden = false;
+        featurePage.classList.add("active");
+        const heading = entry.panel.querySelector("h2");
+        document.title = heading.textContent + " · 咩都通";
+        heading.tabIndex = -1;
+        heading.focus({ preventScroll: true });
+        window.scrollTo(0, 0);
+    }
+    backHome.addEventListener("click", () => {
+        if (window.history.state?.fromFeatureHome) window.history.back();
+        else renderFeatureHome();
+    });
+    function renderFeatureHome() {
+        const trigger = activeFeature.button;
+        closeFeature();
+        trigger.focus();
+    }
+    window.addEventListener("popstate", renderFeatureRoute);
+    renderFeatureRoute();
     renderLearningHistory();
     for (const button of document.querySelectorAll("#quiz-options button")) {
         button.addEventListener("click", () => {
@@ -1524,7 +1587,7 @@ prepareMemo("mandarin", data.asr_text);
         } finally { button.disabled = false; }
     });
 
-    // 六段本地音频与离线缓存
+    // 六段双语本地音频与离线缓存
     for (const button of document.querySelectorAll(".local-voice")) {
         button.addEventListener("click", () => playUrl(button.dataset.audio, button));
     }
@@ -1534,7 +1597,7 @@ prepareMemo("mandarin", data.asr_text);
     const offlineStatus = document.getElementById("offline-status");
     if ("serviceWorker" in navigator) {
         navigator.serviceWorker.register("/sw.js").then(() => navigator.serviceWorker.ready).then(() => {
-            offlineStatus.textContent = "页面和六段常用语音频已可离线使用。";
+            offlineStatus.textContent = "页面和六段常用语的普通话、粤语音频已可离线使用。";
         }).catch(() => {
             offlineStatus.textContent = "离线缓存未能启用；联网时仍可播放。手机离线功能需要 HTTPS。";
         });
