@@ -20,6 +20,7 @@ from werkzeug.exceptions import NotFound, RequestEntityTooLarge
 
 from services.asr import transcribe
 from services.llm import translate
+from services.memo import extract_memo
 from services.tts import synthesize
 
 MAX_CONTENT_LENGTH = 10 * 1024 * 1024  # 10MB
@@ -160,6 +161,28 @@ def api_translate():
         return jsonify({"ok": False, "error": "text 不能为空"}), 400
 
     result = translate(text, data["source_lang"], data["target_lang"])
+    status = 200 if result.get("ok") else 502
+    return jsonify(result), status
+
+
+@app.post("/api/memo")
+def api_memo():
+    """接收原文并提取结构化的办事备忘信息。"""
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return _failure("请求体必须是 JSON 对象", "input", 400)
+    if "text" not in data:
+        return _failure("缺少必要参数：text", "input", 400)
+
+    text = data["text"]
+    if not isinstance(text, str):
+        return _failure("text 必须是字符串", "input", 400)
+    if not text.strip():
+        return _failure("text 不能为空", "input", 400)
+    if len(text) > 4000:
+        return _failure("text 不能超过 4000 字符", "input", 400)
+
+    result = extract_memo(text)
     status = 200 if result.get("ok") else 502
     return jsonify(result), status
 
