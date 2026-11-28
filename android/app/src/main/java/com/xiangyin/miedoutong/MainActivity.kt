@@ -1569,9 +1569,8 @@ class MainActivity : ModeActivity() {
             R.id.row_direction_desc, R.id.tv_face_desc, R.id.tv_font_value, R.id.tv_rate_value,
         ).forEach { findViewById<TextView>(it).setTextColor(palette.muted) }
 
-        // 预览卡 / 面对面卡高对比度时弱化插画
-        ivPreview.imageTintList =
-            if (palette.highContrast) ColorStateList.valueOf(Color.parseColor("#888888")) else null
+        // 预览卡插画保持本色，高对比度只影响文字
+        ivPreview.imageTintList = null
         findViewById<TextView>(R.id.tv_phone_top).setTextColor(palette.accent)
         findViewById<TextView>(R.id.tv_phone_bottom).setTextColor(palette.text)
     }
@@ -1596,9 +1595,12 @@ class MainActivity : ModeActivity() {
             tvPreviewJyutping.text = ""
             tvPreviewJyutping.visibility = View.GONE
         }
-        ivPreview.setImageResource(if (civic) R.drawable.ic_steamer else R.drawable.ic_arcade)
-        ivPreview.imageTintList =
-            if (palette.highContrast) ColorStateList.valueOf(Color.parseColor("#888888")) else null
+        ivPreview.setImageResource(
+            if (civic) R.drawable.preview_steamer_art else R.drawable.preview_qilou_art
+        )
+        ivPreview.contentDescription = if (civic) "广式早茶蒸笼插画" else "西关骑楼插画"
+        ivPreview.imageTintList = null
+        ivPreview.scaleType = ImageView.ScaleType.CENTER_CROP
     }
 
     private fun styleSegment(tv: TextView, selected: Boolean, palette: ThemePalette) {
