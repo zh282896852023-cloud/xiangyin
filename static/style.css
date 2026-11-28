@@ -22,7 +22,6 @@ body {
     color: var(--text);
     line-height: 1.6;
 }
-
 button {
     font: inherit;
 }
@@ -873,4 +872,50 @@ footer { font-size: calc(16px * var(--fs)); }
     min-height: 44px;
     margin-bottom: 0;
     font-size: calc(16px * var(--fs));
+}
+
+.phrase-voice {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 10px;
+    margin: 0 0 20px;
+}
+
+.voice-button {
+    flex: 1 1 130px;
+    min-height: 48px;
+    padding: 10px 16px;
+    border: 1px solid var(--primary);
+    border-radius: 10px;
+    background: var(--primary-light);
+    color: var(--primary-dark);
+    font-size: calc(16px * var(--fs));
+    font-weight: bold;
+    cursor: pointer;
+    transition: background-color .2s, color .2s;
+}
+
+.voice-button:hover:not(:disabled) {
+    background: var(--primary);
+    color: #fff;
+}
+
+.voice-button:disabled {
+    border-color: var(--border);
+    background: #ece7db;
+    color: #575248;
+    cursor: progress;
+}
+
+.voice-message {
+    flex: 1 0 100%;
+    margin: 0;
+    color: #803e31;
+    font-size: calc(14px * var(--fs));
+    overflow-wrap: anywhere;
+}
+
+.voice-message[hidden] {
+    display: none;
 }

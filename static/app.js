@@ -127,6 +127,85 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
 
+    // 常用语朗读：按需合成并缓存，同一时间只播一段
+    const voiceCache = new Map();
+    const voiceAudio = new Audio();
+    let voicePlayingButton = null;
+
+    function resetVoiceButton(button) {
+        if (!button) return;
+        button.disabled = false;
+        button.textContent = button.dataset.lang === "yue" ? "听粤语" : "听普通话";
+    }
+
+    function voiceMessageFor(button) {
+        const box = button.closest(".phrase-voice");
+        return box ? box.querySelector(".voice-message") : null;
+    }
+
+    function showVoiceError(button, message) {
+        const box = voiceMessageFor(button);
+        if (!box) return;
+        box.textContent = message;
+        box.hidden = false;
+    }
+
+    function clearVoiceError(button) {
+        const box = voiceMessageFor(button);
+        if (!box) return;
+        box.textContent = "";
+        box.hidden = true;
+    }
+
+    voiceAudio.addEventListener("ended", () => {
+        resetVoiceButton(voicePlayingButton);
+        voicePlayingButton = null;
+    });
+
+    for (const button of document.querySelectorAll(".voice-button")) {
+        button.addEventListener("click", async () => {
+            const lang = button.dataset.lang;
+            const text = button.dataset.text;
+            if (!lang || !text) return;
+
+            voiceAudio.pause();
+            resetVoiceButton(voicePlayingButton);
+            voicePlayingButton = null;
+            clearVoiceError(button);
+
+            const key = `${lang}|${text}`;
+            try {
+                let url = voiceCache.get(key);
+                if (!url) {
+                    button.disabled = true;
+                    button.textContent = "合成中…";
+                    const data = await post("/api/tts", {
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ text, language: lang }),
+                    });
+                    url = data.audio_url;
+                    voiceCache.set(key, url);
+                }
+
+                voiceAudio.src = url;
+                voicePlayingButton = button;
+                button.textContent = "朗读中…";
+                const playing = voiceAudio.play();
+                if (playing) {
+                    playing.catch(() => {
+                        showVoiceError(button, "音频播放失败，请重试");
+                        resetVoiceButton(button);
+                        if (voicePlayingButton === button) voicePlayingButton = null;
+                    });
+                }
+            } catch (error) {
+                showVoiceError(button, error.message || "语音合成失败，请重试");
+                resetVoiceButton(button);
+                if (voicePlayingButton === button) voicePlayingButton = null;
+            }
+        });
+    }
+
     showBigCantonese.addEventListener("click", () => {
         openBigCard([
             { label: "普通话", text: translatedText.textContent },
