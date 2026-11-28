@@ -244,7 +244,8 @@ button, textarea {
     font-size: 12px;
 }
 
-#audio-file {
+#audio-file,
+#mandarin-audio-file {
     display: none;
 }
 
@@ -332,6 +333,31 @@ footer {
     color: var(--muted);
     font-size: 12px;
     border-top: 1px solid var(--border);
+}
+
+.aux-text {
+    margin-top: 24px;
+    padding-top: 18px;
+    border-top: 1px dashed var(--border);
+}
+
+.aux-text h4 {
+    font-size: 16px;
+}
+
+.aux-text > p {
+    color: var(--muted);
+    font-size: 13px;
+    margin: 4px 0 12px;
+}
+
+.aux-text #mandarin-input {
+    height: 110px;
+}
+
+.aux-text .result-item {
+    margin: 14px 0 0;
+    min-height: 0;
 }
 
 @media (max-width: 700px) {
@@ -435,8 +461,9 @@ body { font-size: 18px; }
 .result-item p, .history li p { color: var(--text); white-space: pre-wrap; }
 .primary-button { min-height: 52px; }
 .primary-button:disabled { background: #dedbd3; color: #575248; }
-#audio-file { display: block; position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
+#audio-file, #mandarin-audio-file { display: block; position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
 :where(button, a, textarea):focus-visible, #audio-file:focus-visible + .upload-area,
+#mandarin-audio-file:focus-visible + .upload-area,
 #mandarin-input:focus-visible { outline: 3px solid #803e31; outline-offset: 4px; }
 .waveform { display: flex; align-items: center; justify-content: center; gap: 5px; height: 46px; }
 .waveform i { display: block; width: 5px; height: 9px; border-radius: 6px; background: var(--primary); }

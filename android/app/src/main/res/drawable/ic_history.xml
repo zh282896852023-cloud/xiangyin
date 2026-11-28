@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="26dp"
+    android:height="26dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- 八角窗与时钟 -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#4A463C"
+        android:strokeLineJoin="round"
+        android:strokeWidth="1.6"
+        android:pathData="M8,3.5 H16 L20.5,8 V16 L16,20.5 H8 L3.5,16 V8 Z" />
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#4A463C"
+        android:strokeLineCap="round"
+        android:strokeWidth="1.6"
+        android:pathData="M12,7.5 V12 L15,14" />
+</vector>

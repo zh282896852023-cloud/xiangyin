@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>咩嘢</title>
+    <title>咩都通</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
     <script src="{{ url_for('static', filename='app.js') }}" defer></script>
 </head>
@@ -14,7 +14,7 @@
         <div class="logo">
             <span class="logo-icon" aria-hidden="true"><i></i><i></i><i></i></span>
             <div>
-                <h2>咩嘢</h2>
+                <h2>咩都通</h2>
                 <span>粤语与普通话转换</span>
             </div>
         </div>
@@ -91,28 +91,91 @@
             <section class="conversion-panel" id="panel-mandarin" hidden>
                 <div class="input-card">
                     <div class="card-heading">
-                        <h3>普通话文字输入</h3>
-                        <span>文本转换</span>
+                        <h3>普通话语音输入</h3>
+                        <span>语音上传</span>
                     </div>
-                    <p>输入普通话内容，生成自然的粤语表达。</p>
+                    <p>上传一段普通话录音，系统将识别并合成粤语语音。</p>
 
-                    <textarea id="mandarin-input" aria-label="普通话文字"
-                        placeholder="请输入需要转换的普通话内容……"></textarea>
+                    <input type="file" id="mandarin-audio-file" accept="audio/*" aria-describedby="mandarin-file-name"><label class="upload-area" for="mandarin-audio-file">
+                        <span class="upload-icon">↑</span>
+                        <strong>点击选择普通话录音</strong>
+                        <span>支持浏览器可读取的常见音频格式</span>
+                    </label>
 
-                    <button class="primary-button" id="convert-text" type="button" disabled>
-                        开始文字转换
+                    <p id="mandarin-file-name" class="file-name">尚未选择文件</p>
+
+                    <button class="primary-button" id="convert-mandarin-audio" type="button" disabled>
+                        开始语音转换
                     </button>
-                    <p id="text-status" role="status"></p>
+                    <p id="mandarin-audio-status" role="status"></p>
+
+                    <div class="aux-text">
+                        <h4>也可以直接输入文字</h4>
+                        <p>仅转换文字，不合成语音。</p>
+                        <textarea id="mandarin-input" aria-label="普通话文字"
+                            placeholder="请输入需要转换的普通话内容……"></textarea>
+                        <button class="primary-button" id="convert-text" type="button" disabled>
+                            开始文字转换
+                        </button>
+                        <p id="text-status" role="status"></p>
+                        <div class="result-item">
+                            <span>粤语文字结果</span>
+                            <p id="cantonese-text">等待语言转换……</p>
+                        </div>
+                    </div>
                 </div>
 
                 <div class="result-card">
                     <h3>转换结果</h3>
                     <div class="result-item">
-                        <span>粤语表达</span>
-                        <p id="cantonese-text">等待语言转换……</p>
+                        <span>普通话识别文本</span>
+                        <p id="mandarin-recognized-text">等待语音识别……</p>
+                    </div>
+                    <div class="result-item">
+                        <span>粤语转换结果</span>
+                        <p id="cantonese-translated-text">等待语言转换……</p>
+                    </div>
+                    <div class="audio-result">
+                        <span>粤语语音</span>
+                        <div class="waveform" id="mandarin-waveform" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+                        <audio id="mandarin-result-audio" aria-label="播放粤语转换结果" controls></audio>
                     </div>
                 </div>
             </section>
+        </section>
+
+        <section class="workspace voice-cards" id="voice-cards" aria-labelledby="voice-cards-title">
+            <div class="section-heading">
+                <div>
+                    <h2 id="voice-cards-title">常用语音卡</h2>
+                    <p>常用的话，点一下就能听，不用先录音。</p>
+                </div>
+            </div>
+
+            <article class="voice-card" id="card-ask-way">
+                <div class="card-heading">
+                    <h3>问路卡</h3>
+                    <span>找地铁站</span>
+                </div>
+                <div class="voice-lines">
+                    <div class="result-item">
+                        <span>普通话</span>
+                        <p lang="zh-CN">请问，最近的地铁站在哪里？</p>
+                    </div>
+                    <div class="result-item">
+                        <span>粤语</span>
+                        <p lang="yue">唔該，最近嘅地鐵站喺邊度？</p>
+                    </div>
+                </div>
+                <div class="voice-buttons">
+                    <button class="primary-button voice-button" id="play-ask-way-yue" type="button" data-card="ask-way" data-language="yue">听粤语</button>
+                    <button class="primary-button voice-button" id="play-ask-way-zh" type="button" data-card="ask-way" data-language="zh">听普通话</button>
+                </div>
+                <div class="waveform" id="voice-waveform" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+                <p id="voice-status" role="status"></p>
+                <button class="voice-retry" id="voice-retry" type="button" hidden>重试</button>
+                <audio id="voice-audio" aria-label="播放问路卡语音"></audio>
+            </article>
         </section>
 
         <section id="history" tabindex="-1" class="workspace history">
@@ -125,7 +188,7 @@
     </main>
 
     <footer>
-        咩嘢 · 粤语与普通话转换
+        咩都通 · 粤语与普通话转换
     </footer>
 </body>
 </html>

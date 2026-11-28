@@ -50,8 +50,9 @@ _SYSTEM_PROMPT = """你是粤语母语者，负责社区便民服务中的粤语
 3. 严禁添加原文没有的内容：不加语气词（如 喂诶、呀、啦）、称呼、问候、客套话，不增不减任何实际信息。
 4. 粤语转普通话：输出自然、规范的普通话书面表达。
 5. 严格保留原文语义与全部信息，数字、时间、地点、人名、电话保持原样。
-6. 面向老年人社区便民服务，表达清楚、礼貌、容易理解。
-7. 只输出译文，不加解释、标题、语言标签和引号。
+6. 药名、剂量和否定关系必须按原话准确表达，不能漏掉「不、没有、未、唔、冇」等否定含义，不补充诊断或用药建议。
+7. 面向老年人社区便民服务，表达清楚、礼貌、容易理解。
+8. 只输出译文，不加解释、标题、语言标签和引号。
 示例：
 普通话：你吃饭了吗？ -> 粤语：你食咗饭未？
 普通话：这个多少钱？ -> 粤语：呢个几多钱？
@@ -134,3 +135,68 @@ def translate(text: str, source_lang: str, target_lang: str) -> dict:
         return {"ok": False, "error": f"模型服务返回异常（HTTP {exc.status_code}）"}
     except Exception as exc:  # 兜底，避免异常泄漏到调用方
         return {"ok": False, "error": f"转换失败：{type(exc).__name__}"}
+
+
+_NOTICE_SYSTEM_PROMPT = """你是社区便民服务里的粤语播报员，把普通话通知讲成自然、简短的粤语口语。
+规则：
+1. 第一句只讲「要做乜」，用动词开头，例如「去社区服务中心攞体检表」；第二句起再讲时间、地点、要带的材料、费用、例外情况，原文没有的项直接跳过。
+2. 日期、时间、数字、电话、金额、否定词（唔、未、冇、唔使等）必须原样保留，不能改成大概。
+3. 不补充、不猜测原文没有的信息；原文看不清或含糊的地方，用「呢度要再核对」提醒。
+4. 用日常粤语口语和简体粤语字，不用书面语，不加标题、解释、引号，不寒暄。
+5. 全文控制在 120 字以内，最多 4 句。
+示例：
+原文：本周六上午9点，请带身份证到社区服务中心领取体检表，免费。
+粤语：去社区服务中心攞体检表。呢个星期六朝早九点，带身份证去就得，系免费嘅。
+"""
+
+
+def cantonese_notice_summary(text: str) -> dict:
+    """把社区通知改写成适合朗读的粤语口语摘要。
+
+    返回:
+        成功: {'ok': True, 'text': '粤语播报稿'}
+        失败: {'ok': False, 'error': '错误信息'}
+    """
+    if not isinstance(text, str):
+        return {"ok": False, "error": "通知文字必须是字符串"}
+    content = text.strip()
+    if not content:
+        return {"ok": False, "error": "通知文字为空，请先识别或输入"}
+    if len(content) > 2000:
+        return {"ok": False, "error": "通知文字超过 2000 字，请精简后再试"}
+
+    api_key = os.getenv("DASHSCOPE_API_KEY")
+    if not api_key:
+        return {"ok": False, "error": "未配置 DASHSCOPE_API_KEY，请检查项目根目录的 .env"}
+
+    base_url = os.getenv("DASHSCOPE_BASE_URL") or _DEFAULT_BASE_URL
+    model = os.getenv("LLM_MODEL") or _DEFAULT_MODEL
+    messages = [
+        {"role": "system", "content": _NOTICE_SYSTEM_PROMPT},
+        {"role": "user", "content": f"把下面通知讲成粤语口语播报：\n{content}"},
+    ]
+
+    try:
+        client = OpenAI(api_key=api_key, base_url=base_url, timeout=_TIMEOUT_SECONDS)
+        response = client.chat.completions.create(
+            model=model,
+            messages=messages,
+            temperature=0.3,
+            max_tokens=512,
+        )
+        result = (response.choices[0].message.content or "").strip().strip("“”\"'")
+        if not result:
+            return {"ok": False, "error": "模型没有生成播报内容，请稍后重试"}
+        return {"ok": True, "text": result}
+    except APITimeoutError:
+        return {"ok": False, "error": "生成粤语播报超时，请稍后重试"}
+    except APIConnectionError:
+        return {"ok": False, "error": "网络连接失败，无法访问模型服务"}
+    except AuthenticationError:
+        return {"ok": False, "error": "API 鉴权失败，请检查 DASHSCOPE_API_KEY 是否正确"}
+    except RateLimitError:
+        return {"ok": False, "error": "请求过于频繁或额度不足，请稍后重试"}
+    except APIStatusError as exc:
+        return {"ok": False, "error": f"模型服务返回异常（HTTP {exc.status_code}）"}
+    except Exception as exc:  # 兜底
+        return {"ok": False, "error": f"生成粤语播报失败：{type(exc).__name__}"}

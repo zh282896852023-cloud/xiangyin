@@ -4,6 +4,7 @@
     GET  /health          健康检查
     POST /api/asr         上传音频并识别（multipart，字段名 audio）
     POST /api/translate   粤语 / 普通话文本互转（JSON）
+    POST /api/notice-speak  通知文字 → 粤语口语稿 → 粤语音频（JSON）
     POST /api/pipeline    上传音频 → ASR → LLM → TTS 的完整链路（待团队评审）
     GET  /api/audio/<filename>  播放 data/tts/ 下由 TTS 生成的音频
 
@@ -19,7 +20,7 @@ from flask import Flask, jsonify, render_template, request, send_from_directory,
 from werkzeug.exceptions import NotFound, RequestEntityTooLarge
 
 from services.asr import transcribe
-from services.llm import translate
+from services.llm import cantonese_notice_summary, translate
 from services.tts import synthesize
 
 MAX_CONTENT_LENGTH = 10 * 1024 * 1024  # 10MB
@@ -162,6 +163,55 @@ def api_translate():
     result = translate(text, data["source_lang"], data["target_lang"])
     status = 200 if result.get("ok") else 502
     return jsonify(result), status
+
+
+@app.post("/api/notice-speak")
+def api_notice_speak():
+    """把核对后的通知文字转成粤语口语稿，并合成粤语音频。
+
+    请求体：
+        text  通知原文（必填，最多 2000 字；不保存，仅用于本次生成）
+    """
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return _failure("请求体必须是 JSON 对象", "input", 400)
+    text = data.get("text")
+    if not isinstance(text, str) or not text.strip():
+        return _failure("缺少通知文字（text）", "input", 400)
+
+    try:
+        summary = cantonese_notice_summary(text)
+        if not summary.get("ok"):
+            return _failure(summary.get("error") or "生成粤语播报失败", "llm", 502)
+
+        spoken = (summary.get("text") or "").strip()
+        if not spoken:
+            return _failure("粤语播报稿为空，请重试", "llm", 502)
+        if len(spoken) > MAX_TTS_TEXT_LENGTH:
+            return _failure(
+                f"粤语播报稿超过 {MAX_TTS_TEXT_LENGTH} 字符，无法合成语音",
+                "tts",
+                400,
+            )
+
+        tts_result = synthesize(spoken, "yue")
+        if not tts_result.get("ok"):
+            return _failure(tts_result.get("error") or "粤语音频合成失败", "tts", 502)
+
+        audio_file = _tts_audio_file(tts_result.get("audio_path"))
+        if audio_file is None:
+            return _failure("语音合成结果无效或音频文件不可用", "tts", 502)
+
+        return jsonify(
+            {
+                "ok": True,
+                "spoken_text": spoken,
+                "audio_url": url_for("api_audio", filename=audio_file.name),
+            }
+        )
+    except Exception:
+        # 兜底：不把异常细节（可能含密钥、请求头等）返回客户端
+        return _failure("服务内部错误，请稍后重试", "internal", 500)
 
 
 @app.get("/api/audio/<filename>")
