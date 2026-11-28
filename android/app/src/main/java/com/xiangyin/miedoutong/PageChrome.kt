@@ -141,7 +141,7 @@ object PageChrome {
     }
 
     /** 让顶部状态栏与暖色纸张背景连贯，同时保留系统状态栏与底部安全区。 */
-    private fun applySystemBars(activity: Activity, xiguan: Boolean = false) {
+    fun applySystemBars(activity: Activity, xiguan: Boolean = false) {
         val window = activity.window
         val top = activity.getColor(if (xiguan) R.color.xiguan_bg else R.color.paper_top)
         window.statusBarColor = top
