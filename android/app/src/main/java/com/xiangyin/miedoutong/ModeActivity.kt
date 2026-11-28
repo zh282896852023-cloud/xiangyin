@@ -16,6 +16,9 @@ import android.widget.TextView
 /** 全局模式栏与粤伴生活二次确认；所有 App 页面共用。 */
 abstract class ModeActivity : Activity() {
 
+    /** 页面若已自带品牌栏和模式切换（首页、生活帮手四页），可关掉全局模式栏避免重复。 */
+    protected open val showModeBar: Boolean = true
+
     private data class PendingAction(
         val view: View,
         val textView: TextView?,
@@ -47,12 +50,8 @@ abstract class ModeActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(getColor(R.color.app_background))
         }
-        // 新首页、纸张风场景页和「我的」页已经带有模式按钮，不再重复添加旧模式栏。
-        if (content.findViewById<View>(R.id.mode_switch) == null &&
-            content.findViewById<View>(R.id.profile_mode_switch) == null
-        ) {
-            wrapper.addView(buildModeBar())
-        }
+        // 首页、纸张风场景页和新版西关页面已自带模式按钮，用 showModeBar 关掉全局模式栏避免重复。
+        if (showModeBar) wrapper.addView(buildModeBar())
         wrapper.addView(
             content,
             LinearLayout.LayoutParams(

@@ -1,130 +1,205 @@
 package com.xiangyin.miedoutong
 
-import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
+import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Bundle
 import android.util.AttributeSet
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.MotionEvent
+import android.view.View
 import android.view.ViewConfiguration
-import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.ScrollView
 import android.widget.TextView
 import kotlin.math.abs
 
-/** 广府文化与粤语：单页横滑文化卡，文字和图片都可进入当前卡详情。 */
+/**
+ * 广府文化与粤语：一次只展示一张文化卡。
+ * 通栏照片铺满屏宽，文字内收；底部翻页栏固定可点，横滑与按钮共用同一页码状态。
+ */
 class CultureActivity : ModeActivity() {
 
+    override val showModeBar: Boolean = false
+
     private lateinit var pager: CultureSwipeLayout
-    private lateinit var tvCounter: TextView
+    private lateinit var dots: LinearLayout
+    private lateinit var btnPrev: View
+    private lateinit var btnNext: View
+    private lateinit var tvPrev: TextView
+    private lateinit var tvNext: TextView
+    private lateinit var tvCounterCurrent: TextView
+    private lateinit var tvCounterTotal: TextView
+    private lateinit var tvPageTitle: TextView
+    private lateinit var civicTab: TextView
+    private lateinit var learnTab: TextView
     private val player = AudioPlayer()
     private var currentIndex = 0
+    private var listenLabel: TextView? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_culture)
-        pager = findViewById(R.id.culture_pager)
-        tvCounter = findViewById(R.id.tv_culture_counter)
+        PageChrome.applySystemBars(this, true)
         player.speechRate = Prefs.speechRate(this)
+        bindChrome()
 
-        val scale = Prefs.fontScale(this)
-        findViewById<TextView>(R.id.btn_back).setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f * scale)
-        findViewById<TextView>(R.id.tv_culture_page_title).setTextSize(TypedValue.COMPLEX_UNIT_SP, 27f * scale)
-        findViewById<TextView>(R.id.tv_culture_page_intro).setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f * scale)
-        findViewById<TextView>(R.id.tv_culture_swipe_hint).setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f * scale)
-        tvCounter.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f * scale)
-        bindAction(findViewById(R.id.btn_back), "返回", R.raw.prompt_back) { finish() }
-
+        pager = findViewById(R.id.culture_pager)
         pager.onSwipe = { delta -> showCard(currentIndex + delta) }
+
         currentIndex = savedInstanceState?.getInt(STATE_INDEX)
             ?.coerceIn(LocalContent.cultureCards.indices) ?: 0
         showCard(currentIndex)
     }
 
+    private fun bindChrome() {
+        val scale = Prefs.fontScale(this)
+        findViewById<TextView>(R.id.tv_page_brand).text =
+            ChineseConvert.apply(getString(R.string.app_name), Prefs.script(this))
+
+        civicTab = findViewById(R.id.mode_civic)
+        learnTab = findViewById(R.id.mode_learn)
+        // 沿用统一模式切换：粤伴生活第一次轻点播提示，第二次执行。
+        bindModeSwitch(civicTab, "civic") { refreshModeTabs() }
+        bindModeSwitch(learnTab, "learn") { refreshModeTabs() }
+        refreshModeTabs()
+
+        findViewById<TextView>(R.id.tv_back_label).setTextSize(SP, 16f * scale)
+        BackButton.bind(this, BackButton.Destination.UP, "返回")
+        bindAction(findViewById(R.id.btn_back), "返回上一级", R.raw.prompt_back) { finish() }
+
+        findViewById<TextView>(R.id.tv_offline_label).setTextSize(SP, 13f * scale)
+
+        tvPageTitle = findViewById(R.id.tv_culture_page_title)
+        tvPageTitle.setTextSize(SP, 26f * scale)
+        tvCounterCurrent = findViewById(R.id.tv_culture_counter_current)
+        tvCounterCurrent.setTextSize(SP, 30f * scale)
+        tvCounterTotal = findViewById(R.id.tv_culture_counter_total)
+        tvCounterTotal.setTextSize(SP, 14f * scale)
+
+        btnPrev = findViewById(R.id.btn_culture_prev)
+        btnNext = findViewById(R.id.btn_culture_next)
+        tvPrev = findViewById(R.id.tv_culture_prev)
+        tvNext = findViewById(R.id.tv_culture_next)
+        dots = findViewById(R.id.culture_dots)
+        btnPrev.setOnClickListener { showCard(currentIndex - 1) }
+        btnNext.setOnClickListener { showCard(currentIndex + 1) }
+
+        applyChromeColors()
+    }
+
+    private fun applyChromeColors() {
+        val contrast = Prefs.highContrast(this)
+        findViewById<View>(R.id.culture_root)
+            .setBackgroundColor(if (contrast) Color.WHITE else getColor(R.color.xiguan_bg))
+        tvPageTitle.setTextColor(if (contrast) Color.BLACK else getColor(R.color.xiguan_primary_dark))
+        tvCounterCurrent.setTextColor(if (contrast) Color.BLACK else getColor(R.color.xiguan_primary))
+        tvCounterTotal.setTextColor(
+            if (contrast) Color.parseColor("#222222") else getColor(R.color.xiguan_muted)
+        )
+    }
+
+    private fun refreshModeTabs() {
+        val learn = Prefs.mode(this) == "learn"
+        styleModeTab(civicTab, !learn, "粤伴生活")
+        styleModeTab(learnTab, learn, "粤学模式")
+        civicTab.contentDescription = if (learn) "切换到粤伴生活" else "粤伴生活，当前模式"
+        learnTab.contentDescription = if (learn) "粤学模式，当前模式" else "切换到粤学模式"
+    }
+
+    private fun styleModeTab(tab: TextView, selected: Boolean, label: String) {
+        tab.text = ChineseConvert.apply(label, Prefs.script(this))
+        val contrast = Prefs.highContrast(this)
+        tab.background = when {
+            !selected -> null
+            contrast -> Theme.rect(this, Color.BLACK, 18)
+            else -> getDrawable(R.drawable.bg_xiguan_pill_selected)
+        }
+        tab.setTextColor(
+            when {
+                contrast && selected -> Color.WHITE
+                contrast -> Color.BLACK
+                selected -> getColor(R.color.xiguan_card)
+                else -> getColor(R.color.xiguan_text)
+            }
+        )
+        tab.typeface = if (selected) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+        tab.isSelected = selected
+    }
+
     private fun showCard(index: Int) {
         val cards = LocalContent.cultureCards
         if (index !in cards.indices) return
-        if (player.isPlayingNow()) player.stop()
+        // 翻页前结束上一张的播报，避免新卡出现后仍在读旧内容。
+        player.stop()
+        listenLabel = null
         currentIndex = index
-        tvCounter.text = "${index + 1} / ${cards.size}"
-        tvCounter.contentDescription = "第 ${index + 1} 张，共 ${cards.size} 张"
+
         pager.removeAllViews()
+        val cardView = layoutInflater.inflate(R.layout.item_culture_card, pager, false)
         pager.addView(
-            createCard(cards[index], index),
+            cardView,
             FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT,
             ),
         )
+        bindCard(cardView, cards[index], index)
+        updateCounter()
+        updatePagerBar()
         Lang.apply(pager)
+        pager.announceForAccessibility("第 ${index + 1} 张，共 ${cards.size} 张：${cards[index].title}")
     }
 
-    private fun createCard(card: CultureCard, index: Int): ScrollView {
+    private fun bindCard(root: View, card: CultureCard, index: Int) {
         val scale = Prefs.fontScale(this)
-        val cardView = ScrollView(this).apply {
-            isFillViewport = true
-            setBackgroundResource(R.drawable.bg_card)
-        }
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.TOP
-            setPadding(dp(16), dp(16), dp(16), dp(16))
-        }
-        cardView.addView(
-            row,
-            FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.WRAP_CONTENT,
-            ),
-        )
+        val contrast = Prefs.highContrast(this)
 
-        val textColumn = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
+        root.findViewById<TextView>(R.id.tv_culture_card_title).apply {
+            text = card.title
+            setTextSize(SP, 34f * scale)
+            if (contrast) setTextColor(Color.BLACK)
         }
-        row.addView(
-            textColumn,
-            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.08f).apply {
-            marginEnd = dp(12)
-            },
-        )
-        addText(textColumn, card.title, 22f * scale, bold = true, color = R.color.app_primary)
-        addText(textColumn, card.intro, 16f * scale, color = R.color.app_text, topMargin = 8)
+        root.findViewById<TextView>(R.id.tv_culture_card_intro).apply {
+            text = card.intro
+            setTextSize(SP, 17f * scale)
+            if (contrast) setTextColor(Color.BLACK)
+        }
+
+        val photo = root.findViewById<ImageView>(R.id.iv_culture_photo)
+        photo.setImageResource(card.image)
+        photo.contentDescription = card.caption
+        photo.post {
+            val width = if (pager.width > 0) pager.width else resources.displayMetrics.widthPixels
+            val params = photo.layoutParams
+            params.height = width * 3 / 4
+            photo.layoutParams = params
+        }
+
+        val listen = root.findViewById<View>(R.id.btn_culture_listen)
+        val label = root.findViewById<TextView>(R.id.tv_culture_listen_label)
+        label.setTextSize(SP, 15f * scale)
+        listenLabel = label
+        if (contrast) listen.background = Theme.rect(this, Color.BLACK, 4)
         if (card.audio != 0) {
-            val play = Button(this).apply {
-                text = "听粤语"
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f * scale)
-                setTextColor(getColor(R.color.app_primary))
-                typeface = Typeface.DEFAULT_BOLD
-                setBackgroundResource(R.drawable.bg_button_secondary)
-                minHeight = dp(50)
-                isAllCaps = false
+            bindAction(listen, "听粤语：${card.phrase}", R.raw.prompt_play_yue) {
+                playCard(card, label)
             }
-            textColumn.addView(
-                play,
-                LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                ).apply { topMargin = dp(12) },
-            )
-            bindAction(play, "听粤语：${card.phrase}", R.raw.prompt_play_yue) {
-                player.playRaw(this, card.audio, onError = { message -> play.text = message })
-            }
+        } else {
+            listen.isEnabled = false
+            listen.alpha = 0.5f
+            listen.contentDescription = "本张暂无粤语录音"
         }
 
-        val image = ImageView(this).apply {
-            setImageResource(card.image)
-            adjustViewBounds = true
-            scaleType = ImageView.ScaleType.FIT_CENTER
+        root.findViewById<TextView>(R.id.tv_culture_detail_label).apply {
+            setTextSize(SP, 15f * scale)
+            if (contrast) setTextColor(Color.BLACK)
         }
-        row.addView(
-            image,
-            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 0.92f),
-        )
+        root.findViewById<ImageView>(R.id.iv_culture_detail_arrow).imageTintList =
+            if (contrast) ColorStateList.valueOf(Color.BLACK) else null
 
         val prompts = intArrayOf(
             R.raw.prompt_culture_tea,
@@ -132,37 +207,81 @@ class CultureActivity : ModeActivity() {
             R.raw.prompt_culture_opera,
             R.raw.prompt_culture_architecture,
         )
-        val openDetail = {
+        bindAction(
+            root.findViewById(R.id.btn_culture_detail),
+            "${card.title}，查看详情",
+            prompts.getOrElse(index) { R.raw.prompt_culture },
+        ) {
             startActivity(
                 Intent(this, CultureDetailActivity::class.java)
-                    .putExtra(CultureDetailActivity.EXTRA_INDEX, index)
+                    .putExtra(CultureDetailActivity.EXTRA_INDEX, currentIndex)
             )
         }
-        bindAction(textColumn, "${card.title}，查看详情", prompts[index]) { openDetail() }
-        bindAction(image, "${card.title}图片，查看详情", prompts[index]) { openDetail() }
-        return cardView
     }
 
-    private fun addText(
-        parent: LinearLayout,
-        text: String,
-        size: Float,
-        bold: Boolean = false,
-        color: Int,
-        topMargin: Int = 0,
-    ): TextView {
-        val view = TextView(this).apply {
-            this.text = text
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, size)
-            setTextColor(getColor(color))
-            if (bold) typeface = Typeface.DEFAULT_BOLD
+    private fun playCard(card: CultureCard, label: TextView) {
+        if (player.isPlayingNow()) player.stop()
+        label.text = "正在播放"
+        player.playRaw(
+            this,
+            card.audio,
+            onError = { label.text = "无法播放" },
+            onComplete = { label.text = "听粤语" },
+            onStarted = { label.text = "正在播放" },
+        )
+    }
+
+    private fun updateCounter() {
+        val cards = LocalContent.cultureCards
+        val current = (currentIndex + 1).toString().padStart(2, '0')
+        tvCounterCurrent.text = current
+        tvCounterTotal.text = "/ ${cards.size.toString().padStart(2, '0')}"
+        tvCounterCurrent.contentDescription = "第 ${currentIndex + 1} 张，共 ${cards.size} 张"
+    }
+
+    private fun updatePagerBar() {
+        val cards = LocalContent.cultureCards
+        val contrast = Prefs.highContrast(this)
+        val active = if (contrast) Color.BLACK else getColor(R.color.xiguan_primary)
+        val inactive = if (contrast) Color.parseColor("#BBBBBB") else getColor(R.color.xiguan_border)
+        val disabled = if (contrast) Color.parseColor("#999999") else getColor(R.color.xiguan_border)
+
+        val hasPrev = currentIndex > 0
+        val hasNext = currentIndex < cards.lastIndex
+        tvPrev.setTextColor(if (hasPrev) active else disabled)
+        tvNext.setTextColor(if (hasNext) active else disabled)
+        btnPrev.isEnabled = hasPrev
+        btnNext.isEnabled = hasNext
+        btnPrev.alpha = if (hasPrev) 1f else 0.55f
+        btnNext.alpha = if (hasNext) 1f else 0.55f
+        btnPrev.contentDescription =
+            if (hasPrev) "上一张：${cards[currentIndex - 1].title}" else "已经是第一张"
+        btnNext.contentDescription =
+            if (hasNext) "下一张：${cards[currentIndex + 1].title}" else "已经是最后一张"
+
+        dots.removeAllViews()
+        dots.contentDescription = "第 ${currentIndex + 1} 张，共 ${cards.size} 张"
+        cards.indices.forEach { index ->
+            val selected = index == currentIndex
+            val dot = View(this).apply {
+                setBackgroundResource(
+                    if (selected) R.drawable.bg_culture_dot_active else R.drawable.bg_culture_dot
+                )
+                backgroundTintList = ColorStateList.valueOf(if (selected) active else inactive)
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }
+            dots.addView(
+                dot,
+                LinearLayout.LayoutParams(
+                    dp(if (selected) 18 else 6),
+                    dp(if (selected) 4 else 6),
+                ).apply {
+                    gravity = Gravity.CENTER_VERTICAL
+                    marginStart = dp(4)
+                    marginEnd = dp(4)
+                },
+            )
         }
-        val params = LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT,
-        ).apply { this.topMargin = dp(topMargin) }
-        parent.addView(view, params)
-        return view
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
@@ -173,7 +292,8 @@ class CultureActivity : ModeActivity() {
     }
 
     override fun onStop() {
-        if (player.isPlayingNow()) player.stop()
+        player.stop()
+        listenLabel?.text = "听粤语"
         super.onStop()
     }
 
@@ -182,14 +302,20 @@ class CultureActivity : ModeActivity() {
         super.onDestroy()
     }
 
+    override fun onModeChanged(mode: String) {
+        refreshModeTabs()
+        BackButton.bind(this, BackButton.Destination.UP, "返回")
+    }
+
     companion object {
         private const val STATE_INDEX = "culture_card_index"
+        private const val SP = TypedValue.COMPLEX_UNIT_SP
     }
 }
 
 /** 横滑时拦截并取消子控件点击，竖向滚动仍由卡片内部的 ScrollView 处理。 */
 class CultureSwipeLayout @JvmOverloads constructor(
-    context: Context,
+    context: android.content.Context,
     attrs: AttributeSet? = null,
 ) : FrameLayout(context, attrs) {
 

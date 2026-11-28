@@ -12,8 +12,9 @@
     <ImageView
         android:id="@+id/iv_scene"
         android:layout_width="80dp"
-        android:layout_height="72dp"
+        android:layout_height="80dp"
         android:layout_gravity="center_horizontal"
+        android:adjustViewBounds="false"
         android:scaleType="fitCenter" />
 
     <TextView

@@ -14,6 +14,8 @@ import android.widget.TextView
 /** 医院沟通、买菜购物、出行问路共用本地语音与双向翻译入口。 */
 class LifeSceneActivity : ModeActivity() {
 
+    override val showModeBar: Boolean = false
+
     private lateinit var container: LinearLayout
     private lateinit var status: TextView
     private val player = AudioPlayer()
@@ -312,6 +314,29 @@ class LifeSceneActivity : ModeActivity() {
         parent.addView(button, params)
     }
 
+    private fun addDashedDivider(card: LinearLayout) {
+        val divider = View(this).apply {
+            background = getDrawable(R.drawable.bg_paper_dashed)
+            setLayerType(View.LAYER_TYPE_SOFTWARE, null)
+        }
+        card.addView(divider, lp(height = dp(2), top = 14, bottom = 10))
+    }
+
+    private fun lp(
+        width: Int = LinearLayout.LayoutParams.MATCH_PARENT,
+        height: Int = LinearLayout.LayoutParams.WRAP_CONTENT,
+        weight: Float = 0f,
+        start: Int = 0,
+        top: Int = 0,
+        end: Int = 0,
+        bottom: Int = 0,
+    ): LinearLayout.LayoutParams = LinearLayout.LayoutParams(width, height, weight).apply {
+        marginStart = dp(start)
+        topMargin = dp(top)
+        marginEnd = dp(end)
+        bottomMargin = dp(bottom)
+    }
+
     private fun promptFor(label: String): Int = when (label) {
         "我哪里不舒服" -> R.raw.prompt_hospital_symptoms
         "头痛" -> R.raw.prompt_symptom_headache
@@ -338,29 +363,6 @@ class LifeSceneActivity : ModeActivity() {
         "听医生讲（普通话 → 粤语）", "对方回答：按住听普通话，播粤语" -> R.raw.prompt_zh_to_yue
         "我想告诉医生（粤语 → 普通话）" -> R.raw.prompt_yue_to_zh
         else -> R.raw.prompt_play_yue
-    }
-
-    private fun addDashedDivider(card: LinearLayout) {
-        val divider = View(this).apply {
-            background = getDrawable(R.drawable.bg_paper_dashed)
-            setLayerType(View.LAYER_TYPE_SOFTWARE, null)
-        }
-        card.addView(divider, lp(height = dp(2), top = 14, bottom = 10))
-    }
-
-    private fun lp(
-        width: Int = LinearLayout.LayoutParams.MATCH_PARENT,
-        height: Int = LinearLayout.LayoutParams.WRAP_CONTENT,
-        weight: Float = 0f,
-        start: Int = 0,
-        top: Int = 0,
-        end: Int = 0,
-        bottom: Int = 0,
-    ): LinearLayout.LayoutParams = LinearLayout.LayoutParams(width, height, weight).apply {
-        marginStart = dp(start)
-        topMargin = dp(top)
-        marginEnd = dp(end)
-        bottomMargin = dp(bottom)
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()

@@ -6,6 +6,9 @@ data class Phrase(
     val cantonese: String,
     val mandarinAudio: Int,
     val cantoneseAudio: Int,
+    val scene: String = "出行 · 问路",
+    val category: String = "travel",
+    val jyutping: String = "",
 )
 
 /** 求助卡只做本地大字展示，不依赖网络。 */
@@ -81,22 +84,31 @@ object LocalContent {
 
     val phrases = listOf(
         Phrase(
-            "请问，最近的地铁站在哪里？",
-            "唔該，最近嘅地鐵站喺邊度？",
-            R.raw.phrase_metro_zh,
-            R.raw.phrase_metro_yue,
+            mandarin = "请问，最近的地铁站在哪里？",
+            cantonese = "唔該，最近嘅地鐵站喺邊度？",
+            mandarinAudio = R.raw.phrase_metro_zh,
+            cantoneseAudio = R.raw.phrase_metro_yue,
+            scene = "出行 · 问路",
+            category = "travel",
+            jyutping = "m4 goi1, zeoi3 gan6 ge3 dei6 tit3 zaam6 hai2 bin1 dou6?",
         ),
         Phrase(
-            "谢谢你。",
-            "多謝你。",
-            R.raw.phrase_thanks_zh,
-            R.raw.phrase_thanks_yue,
+            mandarin = "谢谢你。",
+            cantonese = "多謝你。",
+            mandarinAudio = R.raw.phrase_thanks_zh,
+            cantoneseAudio = R.raw.phrase_thanks_yue,
+            scene = "礼貌 · 致谢",
+            category = "polite",
+            jyutping = "do1 ze6 nei5.",
         ),
         Phrase(
-            "多少钱？",
-            "幾多錢？",
-            R.raw.phrase_price_zh,
-            R.raw.phrase_price_yue,
+            mandarin = "多少钱？",
+            cantonese = "幾多錢？",
+            mandarinAudio = R.raw.phrase_price_zh,
+            cantoneseAudio = R.raw.phrase_price_yue,
+            scene = "出行 · 问价",
+            category = "travel",
+            jyutping = "gei2 do1 cin2?",
         ),
     )
 

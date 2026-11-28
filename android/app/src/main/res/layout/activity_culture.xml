@@ -1,65 +1,260 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 广府文化与粤语：品牌栏 → 返回/离线可读 → 栏目标题与页码 → 通栏照片卡 → 底部翻页栏 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/culture_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/app_background"
-    android:orientation="vertical"
-    android:padding="20dp">
+    android:background="@color/xiguan_bg"
+    android:orientation="vertical">
 
-    <TextView
-        android:id="@+id/btn_back"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:background="?android:attr/selectableItemBackground"
-        android:padding="8dp"
-        android:text="← 返回"
-        android:textColor="@color/app_primary"
-        android:textSize="16sp" />
-
-    <TextView
-        android:id="@+id/tv_culture_page_title"
+    <!-- 顶部品牌栏：沿用首页 Logo、应用名与模式切换 -->
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="10dp"
-        android:text="广府文化与粤语"
-        android:textColor="@color/app_text"
-        android:textSize="27sp"
-        android:textStyle="bold" />
+        android:background="@color/xiguan_top"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="20dp"
+        android:paddingTop="14dp"
+        android:paddingEnd="20dp"
+        android:paddingBottom="12dp">
 
-    <TextView
-        android:id="@+id/tv_culture_page_intro"
+        <FrameLayout
+            android:layout_width="38dp"
+            android:layout_height="38dp"
+            android:background="@drawable/bg_xiguan_brand_tile">
+
+            <ImageView
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:layout_gravity="center"
+                android:contentDescription="@null"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_brand_steamer" />
+        </FrameLayout>
+
+        <TextView
+            android:id="@+id/tv_page_brand"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="9dp"
+            android:layout_weight="1"
+            android:fontFamily="serif"
+            android:text="@string/app_name"
+            android:textColor="@color/xiguan_primary_dark"
+            android:textSize="21sp"
+            android:textStyle="bold" />
+
+        <LinearLayout
+            android:id="@+id/mode_switch"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_xiguan_pill_track"
+            android:orientation="horizontal"
+            android:padding="3dp">
+
+            <TextView
+                android:id="@+id/mode_civic"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:minHeight="48dp"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
+                android:text="粤伴生活"
+                android:textColor="@color/xiguan_text"
+                android:textSize="13sp" />
+
+            <TextView
+                android:id="@+id/mode_learn"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:minHeight="48dp"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
+                android:text="粤学模式"
+                android:textColor="@color/xiguan_text"
+                android:textSize="13sp" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/xiguan_divider" />
+
+    <!-- 返回与阅读状态：左侧整组返回，右侧离线可读 -->
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="5dp"
-        android:text="本地文化卡，断网也能看。点文字或图片查看详情。"
-        android:textColor="@color/app_muted"
-        android:textSize="14sp" />
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="16dp"
+        android:paddingEnd="20dp">
 
-    <TextView
-        android:id="@+id/tv_culture_counter"
+        <include
+            layout="@layout/include_back_button"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content" />
+
+        <Space
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:layout_weight="1" />
+
+        <LinearLayout
+            android:id="@+id/row_offline"
+            android:layout_width="wrap_content"
+            android:layout_height="48dp"
+            android:contentDescription="离线可读：文字、照片和粤语录音都在安装包内"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ImageView
+                android:layout_width="18dp"
+                android:layout_height="18dp"
+                android:contentDescription="@null"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_book_line" />
+
+            <TextView
+                android:id="@+id/tv_offline_label"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:importantForAccessibility="no"
+                android:text="离线可读"
+                android:textColor="@color/xiguan_muted"
+                android:textSize="13sp" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- 栏目标题与当前页码 -->
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="10dp"
-        android:gravity="center"
-        android:text="1 / 4"
-        android:textColor="@color/app_primary"
-        android:textSize="18sp"
-        android:textStyle="bold" />
+        android:orientation="horizontal"
+        android:paddingStart="20dp"
+        android:paddingTop="2dp"
+        android:paddingEnd="20dp"
+        android:paddingBottom="10dp">
 
+        <TextView
+            android:id="@+id/tv_culture_page_title"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="12dp"
+            android:layout_weight="1"
+            android:fontFamily="serif"
+            android:lineSpacingExtra="2dp"
+            android:text="广府文化与粤语"
+            android:textColor="@color/xiguan_primary_dark"
+            android:textSize="26sp"
+            android:textStyle="bold" />
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/tv_culture_counter_current"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="serif"
+                android:text="01"
+                android:textColor="@color/xiguan_primary"
+                android:textSize="30sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tv_culture_counter_total"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="5dp"
+                android:text="/ 04"
+                android:textColor="@color/xiguan_muted"
+                android:textSize="14sp" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- 当前文化卡：通栏照片 + 标题简介 + 操作行 -->
     <com.xiangyin.miedoutong.CultureSwipeLayout
         android:id="@+id/culture_pager"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_marginTop="8dp"
         android:layout_weight="1" />
 
-    <TextView
-        android:id="@+id/tv_culture_swipe_hint"
+    <!-- 底部翻页栏：固定在正文下方、系统导航安全区上方 -->
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/xiguan_divider" />
+
+    <LinearLayout
+        android:id="@+id/culture_bottom_bar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:gravity="center"
-        android:text="左滑看下一张，右滑看上一张"
-        android:textColor="@color/app_muted"
-        android:textSize="14sp" />
+        android:background="@color/xiguan_bg"
+        android:gravity="center_vertical"
+        android:minHeight="56dp"
+        android:orientation="horizontal"
+        android:paddingStart="16dp"
+        android:paddingTop="4dp"
+        android:paddingEnd="16dp"
+        android:paddingBottom="6dp">
+
+        <LinearLayout
+            android:id="@+id/btn_culture_prev"
+            android:layout_width="wrap_content"
+            android:layout_height="48dp"
+            android:background="?android:attr/selectableItemBackground"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:minWidth="48dp"
+            android:orientation="horizontal"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp">
+
+            <TextView
+                android:id="@+id/tv_culture_prev"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="← 上一张"
+                android:textColor="@color/xiguan_primary"
+                android:textSize="15sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/culture_dots"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:orientation="horizontal" />
+
+        <LinearLayout
+            android:id="@+id/btn_culture_next"
+            android:layout_width="wrap_content"
+            android:layout_height="48dp"
+            android:background="?android:attr/selectableItemBackground"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center_vertical|end"
+            android:minWidth="48dp"
+            android:orientation="horizontal"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp">
+
+            <TextView
+                android:id="@+id/tv_culture_next"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="下一张 →"
+                android:textColor="@color/xiguan_primary"
+                android:textSize="15sp" />
+        </LinearLayout>
+    </LinearLayout>
 </LinearLayout>

@@ -14,7 +14,7 @@ object BackButton {
 
     enum class Destination { UP, HOME }
 
-    fun bind(activity: Activity, destination: Destination) {
+    fun bind(activity: Activity, destination: Destination, text: String? = null) {
         val icon = activity.findViewById<ImageView>(R.id.iv_back_icon)
         val label = activity.findViewById<TextView>(R.id.tv_back_label)
         val root = activity.findViewById<View>(R.id.btn_back)
@@ -25,7 +25,7 @@ object BackButton {
         icon.imageTintList = null
         icon.setColorFilter(null)
 
-        label.text = display(activity, activity.getString(R.string.back_home))
+        label.text = display(activity, text ?: activity.getString(R.string.back_home))
         // 图标与文字属于同一个按钮，只让父容器播报一次。
         label.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         root.contentDescription = when (destination) {

@@ -49,19 +49,28 @@ object Prefs {
         setTraditional(context, value == "traditional")
     }
 
-    /** 译文自动朗读，默认开启。 */
+    /** 译文完成后是否自动朗读一次；关闭后仍可手动重播。 */
     fun autoPlay(context: Context): Boolean = prefs(context).getBoolean("auto_play", true)
 
     fun setAutoPlay(context: Context, value: Boolean) {
         prefs(context).edit().putBoolean("auto_play", value).apply()
     }
 
-    /** 录音振动，默认跟随系统。 */
-    fun vibration(context: Context): Boolean = prefs(context).getBoolean("vibration", true)
+    /** 成员 2 页面沿用的别名，与实际设置共用同一份数据。 */
+    fun autoRead(context: Context): Boolean = autoPlay(context)
+
+    fun setAutoRead(context: Context, value: Boolean) = setAutoPlay(context, value)
+
+    /** 录音开始 / 结束是否跟随系统触感设置振动。 */
+    fun vibration(context: Context): Boolean = prefs(context).getBoolean("vibration", false)
 
     fun setVibration(context: Context, value: Boolean) {
         prefs(context).edit().putBoolean("vibration", value).apply()
     }
+
+    fun recordVibration(context: Context): Boolean = vibration(context)
+
+    fun setRecordVibration(context: Context, value: Boolean) = setVibration(context, value)
 
     /** 粤拼显示，默认显示。 */
     fun showJyutping(context: Context): Boolean = prefs(context).getBoolean("show_jyutping", true)
@@ -81,6 +90,7 @@ object Prefs {
         prefs(context).edit().putString("default_direction", safe).apply()
     }
 
+    /** 最近一次实际使用的翻译方向，供“记住上次选择”恢复。 */
     fun lastDirection(context: Context): String =
         if (prefs(context).getString("last_direction", "zh2yue") == "yue2zh") "yue2zh" else "zh2yue"
 

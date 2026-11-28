@@ -16,9 +16,16 @@ import android.widget.TextView
  */
 object PageChrome {
 
-    /** 绑定品牌栏、模式切换、眉题、标题与说明。section 例：「通知」「就医」「买菜」「出行」。 */
-    fun bindHeader(activity: ModeActivity, section: String, title: String, subtitle: String) {
-        applySystemBars(activity)
+    /** 绑定品牌栏、模式切换、眉题、标题与说明。section 例：「通知」「就医」「社交翻译」「西关乡音」。 */
+    fun bindHeader(
+        activity: Activity,
+        section: String,
+        title: String,
+        subtitle: String,
+        xiguan: Boolean = false,
+        backLabel: String? = null,
+    ) {
+        applySystemBars(activity, xiguan)
 
         activity.findViewById<TextView>(R.id.tv_page_brand).text =
             ChineseConvert.apply(activity.getString(R.string.app_name), Prefs.script(activity))
@@ -27,33 +34,69 @@ object PageChrome {
         val learnTab = activity.findViewById<TextView>(R.id.mode_learn)
         civicTab.text = display(activity, "粤伴生活")
         learnTab.text = display(activity, "粤学模式")
-        activity.bindModeSwitch(civicTab, "civic") { refreshHeader(activity, section) }
-        activity.bindModeSwitch(learnTab, "learn") { refreshHeader(activity, section) }
+        if (activity is ModeActivity) {
+            // 沿用已修好的模式切换：粤伴生活第一次轻点播提示，第二次执行。
+            activity.bindModeSwitch(civicTab, "civic") { refresh(activity, section, xiguan, backLabel) }
+            activity.bindModeSwitch(learnTab, "learn") { refresh(activity, section, xiguan, backLabel) }
+        } else {
+            civicTab.contentDescription = display(activity, "切换到粤伴生活模式")
+            learnTab.contentDescription = display(activity, "切换到粤学模式")
+            civicTab.setOnClickListener { switchMode(activity, "civic", section, xiguan, backLabel) }
+            learnTab.setOnClickListener { switchMode(activity, "learn", section, xiguan, backLabel) }
+        }
 
         activity.findViewById<TextView>(R.id.tv_scene_title).text = display(activity, title)
         activity.findViewById<TextView>(R.id.tv_scene_subtitle).text = display(activity, subtitle)
-        activity.findViewById<TextView>(R.id.tv_back_label)
-            .setTextColor(activity.getColor(R.color.paper_accent))
-        refreshHeader(activity, section)
+        refresh(activity, section, xiguan, backLabel)
     }
 
-    private fun refreshHeader(activity: Activity, section: String) {
+    /** 模式在别处被切换后回来，刷新顶栏选中态、眉题与返回图标。 */
+    fun refresh(
+        activity: Activity,
+        section: String,
+        xiguan: Boolean = false,
+        backLabel: String? = null,
+    ) {
         val civic = Prefs.mode(activity) == "civic"
-        styleTab(activity, activity.findViewById(R.id.mode_civic), civic)
-        styleTab(activity, activity.findViewById(R.id.mode_learn), !civic)
+        styleTab(activity, activity.findViewById(R.id.mode_civic), civic, xiguan)
+        styleTab(activity, activity.findViewById(R.id.mode_learn), !civic, xiguan)
         activity.findViewById<TextView>(R.id.tv_scene_eyebrow).text =
             display(activity, (if (civic) "粤伴生活 · " else "粤学模式 · ") + section)
+        activity.findViewById<TextView>(R.id.tv_back_label)
+            .setTextColor(activity.getColor(if (xiguan) R.color.xiguan_primary else R.color.paper_accent))
         // 模式切换后立即换成对应模式的返回图标，标题与按钮位置不变。
-        BackButton.bind(activity, BackButton.Destination.HOME)
+        BackButton.bind(activity, BackButton.Destination.HOME, backLabel)
     }
 
-    private fun styleTab(activity: Activity, tab: TextView, selected: Boolean) {
+    private fun switchMode(
+        activity: Activity,
+        mode: String,
+        section: String,
+        xiguan: Boolean,
+        backLabel: String?,
+    ) {
+        if (Prefs.mode(activity) != mode) Prefs.setMode(activity, mode)
+        // 不重建页面，避免打断识别、录音或播放状态；顶栏即时反馈。
+        refresh(activity, section, xiguan, backLabel)
+    }
+
+    private fun styleTab(activity: Activity, tab: TextView, selected: Boolean, xiguan: Boolean) {
         val palette = Theme.palette(activity)
-        tab.background = if (selected) Theme.rect(activity, palette.accent, 8) else null
+        tab.background = when {
+            !selected -> null
+            // 高对比度统一黑底白字，保证文字与图标可读。
+            palette.highContrast -> Theme.rect(activity, palette.selectedBg, if (xiguan) 18 else 8)
+            else -> activity.getDrawable(
+                if (xiguan) R.drawable.bg_xiguan_pill_selected else R.drawable.bg_paper_pill_selected
+            )
+        }
         tab.setTextColor(
             when {
-                selected -> Color.WHITE
-                palette.highContrast -> Color.BLACK
+                palette.highContrast && selected -> palette.selectedText
+                palette.highContrast -> palette.text
+                selected && xiguan -> activity.getColor(R.color.xiguan_card)
+                selected -> activity.getColor(R.color.paper_white)
+                xiguan -> activity.getColor(R.color.xiguan_text)
                 else -> activity.getColor(R.color.paper_text)
             }
         )
@@ -61,14 +104,60 @@ object PageChrome {
         tab.isSelected = selected
     }
 
+    /** 二级页底部导航：四项统一跳回首页对应页签，「首页」标记为当前入口。 */
+    fun bindBottomNav(activity: Activity, selectedIndex: Int = 0) {
+        val items = listOf(
+            intArrayOf(R.id.nav_home, R.id.icon_home, R.id.label_home, R.id.nav_home_pill, R.string.nav_home, 0),
+            intArrayOf(R.id.nav_phrases, R.id.icon_phrases, R.id.label_phrases, R.id.nav_phrases_pill, R.string.nav_phrases, 1),
+            intArrayOf(R.id.nav_history, R.id.icon_history, R.id.label_history, R.id.nav_history_pill, R.string.nav_history, 2),
+            intArrayOf(R.id.nav_profile, R.id.icon_profile, R.id.label_profile, R.id.nav_profile_pill, R.string.nav_profile, 3),
+        )
+        val contrast = Prefs.highContrast(activity)
+        val selectedColor = if (contrast) Color.BLACK else activity.getColor(R.color.xiguan_primary)
+        val normalColor = if (contrast) Color.parseColor("#333333") else activity.getColor(R.color.xiguan_muted)
+        items.forEach { item ->
+            val root = activity.findViewById<View>(item[0])
+            val icon = activity.findViewById<android.widget.ImageView>(item[1])
+            val label = activity.findViewById<TextView>(item[2])
+            val pill = activity.findViewById<View>(item[3])
+            val text = display(activity, activity.getString(item[4]))
+            val selected = item[5] == selectedIndex
+            icon.contentDescription = null
+            icon.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            icon.imageTintList = android.content.res.ColorStateList.valueOf(
+                if (selected) selectedColor else normalColor
+            )
+            label.text = text
+            label.setTextColor(if (selected) selectedColor else normalColor)
+            label.typeface = if (selected) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+            pill.background = when {
+                !selected -> null
+                contrast -> Theme.rectStroke(activity, Color.WHITE, Color.BLACK, 1, 999)
+                else -> activity.getDrawable(R.drawable.bg_xiguan_nav_pill)
+            }
+            root.contentDescription = if (selected) "$text，当前入口" else text
+            root.setOnClickListener {
+                val intent = android.content.Intent(activity, MainActivity::class.java)
+                    .putExtra(MainActivity.EXTRA_PAGE, item[5])
+                    .addFlags(
+                        android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                            android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP
+                    )
+                activity.startActivity(intent)
+            }
+        }
+    }
+
     /** 让顶部状态栏与暖色纸张背景连贯，同时保留系统状态栏与底部安全区。 */
-    private fun applySystemBars(activity: Activity) {
+    fun applySystemBars(activity: Activity, xiguan: Boolean = false) {
         val window = activity.window
-        window.statusBarColor = activity.getColor(R.color.paper_top)
+        val top = activity.getColor(if (xiguan) R.color.xiguan_bg else R.color.paper_top)
+        window.statusBarColor = top
         var flags = window.decorView.systemUiVisibility or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             flags = flags or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
-            window.navigationBarColor = activity.getColor(R.color.paper_bg)
+            window.navigationBarColor =
+                activity.getColor(if (xiguan) R.color.xiguan_bg else R.color.paper_bg)
         }
         window.decorView.systemUiVisibility = flags
     }

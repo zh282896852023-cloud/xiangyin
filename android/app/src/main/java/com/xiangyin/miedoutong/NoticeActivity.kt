@@ -31,6 +31,8 @@ import java.io.File
  */
 class NoticeActivity : ModeActivity() {
 
+    override val showModeBar: Boolean = false
+
     private lateinit var ivNotice: ImageView
     private lateinit var etNotice: EditText
     private lateinit var tvStatus: TextView

@@ -26,7 +26,8 @@ class CultureDetailActivity : ModeActivity() {
         player.speechRate = Prefs.speechRate(this)
         val scale = Prefs.fontScale(this)
 
-        findViewById<TextView>(R.id.btn_back).setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f * scale)
+        findViewById<TextView>(R.id.tv_back_label).setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f * scale)
+        BackButton.bind(this, BackButton.Destination.UP, "返回文化卡")
         bindAction(findViewById(R.id.btn_back), "返回文化卡列表", R.raw.prompt_back) { finish() }
 
         findViewById<ImageView>(R.id.img_culture).apply {
@@ -101,6 +102,10 @@ class CultureDetailActivity : ModeActivity() {
     override fun onStop() {
         if (player.isPlayingNow()) player.stop()
         super.onStop()
+    }
+
+    override fun onModeChanged(mode: String) {
+        BackButton.bind(this, BackButton.Destination.UP, "返回文化卡")
     }
 
     override fun onDestroy() {

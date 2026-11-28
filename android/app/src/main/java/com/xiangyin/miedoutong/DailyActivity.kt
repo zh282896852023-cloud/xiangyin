@@ -38,6 +38,7 @@ class DailyActivity : ModeActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_daily)
+        BackButton.bind(this, BackButton.Destination.UP, "返回")
 
         val index = Calendar.getInstance().get(Calendar.DAY_OF_YEAR) % LocalContent.dailySentences.size
         sentence = LocalContent.dailySentences[index]
@@ -289,6 +290,10 @@ class DailyActivity : ModeActivity() {
             }
         }
         super.onStop()
+    }
+
+    override fun onModeChanged(mode: String) {
+        BackButton.bind(this, BackButton.Destination.UP, "返回")
     }
 
     override fun onDestroy() {
