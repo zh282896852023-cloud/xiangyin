@@ -8,7 +8,7 @@ import android.view.View
 import android.widget.TextView
 
 /** 全屏大字求助卡；首页六项求助会自动播放随包普通话音频。 */
-class HelpCardActivity : Activity() {
+class HelpCardActivity : ModeActivity() {
 
     private val player = AudioPlayer()
 
@@ -48,7 +48,7 @@ class HelpCardActivity : Activity() {
                 if (contrast) setTextColor(android.graphics.Color.BLACK)
             }
         }
-        findViewById<View>(R.id.btn_back).setOnClickListener {
+        bindAction(findViewById(R.id.btn_back), "返回", R.raw.prompt_back) {
             if (urgent != null) {
                 finish()
             } else {
@@ -64,7 +64,7 @@ class HelpCardActivity : Activity() {
         if (urgent != null) {
             findViewById<View>(R.id.btn_replay).apply {
                 visibility = View.VISIBLE
-                setOnClickListener { playHelp(urgent.audio) }
+                bindAction(this, "重播", R.raw.prompt_replay) { playHelp(urgent.audio) }
             }
             findViewById<View>(R.id.tv_help_status).visibility = View.VISIBLE
             playHelp(urgent.audio)

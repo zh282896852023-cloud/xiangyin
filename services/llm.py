@@ -4,7 +4,9 @@
 配置项来自项目根目录 .env：DASHSCOPE_API_KEY、DASHSCOPE_BASE_URL、LLM_MODEL。
 """
 
+import json
 import os
+import time
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -112,17 +114,25 @@ def translate(text: str, source_lang: str, target_lang: str) -> dict:
     ]
 
     try:
+        client_started = time.perf_counter()
         client = OpenAI(api_key=api_key, base_url=base_url, timeout=_TIMEOUT_SECONDS)
+        client_create_ms = round((time.perf_counter() - client_started) * 1000, 1)
+        request_started = time.perf_counter()
         response = client.chat.completions.create(
             model=model,
             messages=messages,
             temperature=0.2,
             max_tokens=max(512, min(len(content) * 4, 4096)),
         )
+        request_ms = round((time.perf_counter() - request_started) * 1000, 1)
         result = (response.choices[0].message.content or "").strip()
         if not result:
             return {"ok": False, "error": "模型返回内容为空，请稍后重试"}
-        return {"ok": True, "text": result}
+        return {
+            "ok": True,
+            "text": result,
+            "timing_ms": {"client_create_ms": client_create_ms, "request_ms": request_ms},
+        }
     except APITimeoutError:
         return {"ok": False, "error": "请求超时，请检查网络后重试"}
     except APIConnectionError:
@@ -200,3 +210,90 @@ def cantonese_notice_summary(text: str) -> dict:
         return {"ok": False, "error": f"模型服务返回异常（HTTP {exc.status_code}）"}
     except Exception as exc:  # 兜底
         return {"ok": False, "error": f"生成粤语播报失败：{type(exc).__name__}"}
+
+
+_STYLE_SYSTEM_PROMPT = """你是粤语母语者，为社交场景一次生成两种自然粤语表达。
+规则：
+1. friend 用于朋友聊天，自然、随和、口语化；formal 用于礼貌正式场合，自然、客气、得体。
+2. 两版都必须严格保留原文的人物、时间、数字、地点、否定关系和完整意思，不得添加、猜测或删减原句没有的事实。
+3. 使用自然的简体粤语字；friend 不随意添加称呼或客套话，formal 可按语境使用「请、唔该、麻烦你」等礼貌表达，但不得增加新事项。
+4. 每版同时给出香港语言学学会粤拼（Jyutping）：使用小写字母，每个音节必须带 1-6 声调数字，音节之间用空格分隔，并与粤语文字逐字对应；标点保留在粤拼中。
+5. 只输出一个合法 JSON 对象，不要 Markdown、代码围栏、解释或额外字段，格式如下：
+{"friend":{"text":"朋友版粤语","jyutping":"朋友版粤拼"},"formal":{"text":"正式版粤语","jyutping":"正式版粤拼"}}
+"""
+
+
+def _extract_style_json(result: str) -> dict | None:
+    """从纯 JSON、代码围栏或少量附加文字中提取双风格 JSON 对象。"""
+    decoder = json.JSONDecoder()
+    for start, char in enumerate(result):
+        if char != "{":
+            continue
+        try:
+            payload, _ = decoder.raw_decode(result[start:])
+        except json.JSONDecodeError:
+            continue
+        if isinstance(payload, dict) and all(key in payload for key in ("friend", "formal")):
+            return payload
+    return None
+
+
+def cantonese_social_styles(text: str) -> dict:
+    """一次调用模型生成朋友聊天与礼貌正式两种粤语及粤拼。"""
+    if not isinstance(text, str):
+        return {"ok": False, "error": "待转换文本必须是字符串"}
+    content = text.strip()
+    if not content:
+        return {"ok": False, "error": "待转换文本为空"}
+
+    api_key = os.getenv("DASHSCOPE_API_KEY")
+    if not api_key:
+        return {"ok": False, "error": "未配置 DASHSCOPE_API_KEY，请检查项目根目录的 .env"}
+
+    base_url = os.getenv("DASHSCOPE_BASE_URL") or _DEFAULT_BASE_URL
+    model = os.getenv("LLM_MODEL") or _DEFAULT_MODEL
+    messages = [
+        {"role": "system", "content": _STYLE_SYSTEM_PROMPT},
+        {"role": "user", "content": f"把下面的原文分别改写成 friend 和 formal 两种粤语：\n{content}"},
+    ]
+
+    try:
+        client = OpenAI(api_key=api_key, base_url=base_url, timeout=_TIMEOUT_SECONDS)
+        response = client.chat.completions.create(
+            model=model,
+            messages=messages,
+            temperature=0.2,
+            max_tokens=max(1024, min(len(content) * 12, 8192)),
+            response_format={"type": "json_object"},
+        )
+        result = (response.choices[0].message.content or "").strip()
+        payload = _extract_style_json(result)
+        if payload is None:
+            return {"ok": False, "error": "模型未返回有效的双风格 JSON，请稍后重试"}
+
+        styles = {}
+        for style in ("friend", "formal"):
+            item = payload.get(style)
+            if not isinstance(item, dict):
+                return {"ok": False, "error": f"模型返回缺少有效的 {style} 内容"}
+            spoken = item.get("text")
+            jyutping = item.get("jyutping")
+            if not isinstance(spoken, str) or not spoken.strip():
+                return {"ok": False, "error": f"模型返回的 {style} 粤语文字为空"}
+            if not isinstance(jyutping, str) or not jyutping.strip():
+                return {"ok": False, "error": f"模型返回的 {style} 粤拼为空"}
+            styles[style] = {"text": spoken.strip(), "jyutping": jyutping.strip()}
+
+        return {"ok": True, **styles}
+    except APITimeoutError:
+        return {"ok": False, "error": "生成粤语双风格文本超时，请稍后重试"}
+    except APIConnectionError:
+        return {"ok": False, "error": "网络连接失败，无法访问模型服务"}
+    except AuthenticationError:
+        return {"ok": False, "error": "API 鉴权失败，请检查 DASHSCOPE_API_KEY 是否正确"}
+    except RateLimitError:
+        return {"ok": False, "error": "请求过于频繁或额度不足，请稍后重试"}
+    except APIStatusError as exc:
+        return {"ok": False, "error": f"模型服务返回异常（HTTP {exc.status_code}）"}
+    except Exception as exc:  # 兜底，避免异常泄漏到调用方
+        return {"ok": False, "error": f"生成粤语双风格文本失败：{type(exc).__name__}"}

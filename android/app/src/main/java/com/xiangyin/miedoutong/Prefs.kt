@@ -34,4 +34,52 @@ object Prefs {
     fun setMode(context: Context, value: String) {
         prefs(context).edit().putString("home_mode", value).apply()
     }
+
+    /** 显示文字：默认简体。 */
+    fun traditional(context: Context): Boolean = prefs(context).getBoolean("text_traditional", false)
+
+    fun setTraditional(context: Context, value: Boolean) {
+        prefs(context).edit().putBoolean("text_traditional", value).apply()
+    }
+
+    /** 译文自动朗读，默认开启。 */
+    fun autoPlay(context: Context): Boolean = prefs(context).getBoolean("auto_play", true)
+
+    fun setAutoPlay(context: Context, value: Boolean) {
+        prefs(context).edit().putBoolean("auto_play", value).apply()
+    }
+
+    /** 录音振动，默认跟随系统。 */
+    fun vibration(context: Context): Boolean = prefs(context).getBoolean("vibration", true)
+
+    fun setVibration(context: Context, value: Boolean) {
+        prefs(context).edit().putBoolean("vibration", value).apply()
+    }
+
+    /** 粤拼显示，默认显示。 */
+    fun showJyutping(context: Context): Boolean = prefs(context).getBoolean("show_jyutping", true)
+
+    fun setShowJyutping(context: Context, value: Boolean) {
+        prefs(context).edit().putBoolean("show_jyutping", value).apply()
+    }
+
+    /** 默认方向："last" 记住上次（默认）、"yue2zh" 或 "zh2yue"。 */
+    fun defaultDirection(context: Context): String {
+        val value = prefs(context).getString("default_direction", "last")
+        return if (value == "yue2zh" || value == "zh2yue") value else "last"
+    }
+
+    fun setDefaultDirection(context: Context, value: String) {
+        val safe = if (value == "yue2zh" || value == "zh2yue") value else "last"
+        prefs(context).edit().putString("default_direction", safe).apply()
+    }
+
+    fun lastDirection(context: Context): String =
+        if (prefs(context).getString("last_direction", "zh2yue") == "yue2zh") "yue2zh" else "zh2yue"
+
+    fun setLastDirection(context: Context, value: String) {
+        prefs(context).edit()
+            .putString("last_direction", if (value == "yue2zh") "yue2zh" else "zh2yue")
+            .apply()
+    }
 }

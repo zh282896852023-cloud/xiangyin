@@ -5,6 +5,7 @@
     POST /api/asr         上传音频并识别（multipart，字段名 audio）
     POST /api/translate   粤语 / 普通话文本互转（JSON）
     POST /api/notice-speak  通知文字 → 粤语口语稿 → 粤语音频（JSON）
+    POST /api/cantonese-styles  文本 → 朋友 / 正式两种粤语、粤拼及音频（JSON）
     POST /api/pipeline    上传音频 → ASR → LLM → TTS 的完整链路（待团队评审）
     GET  /api/audio/<filename>  播放 data/tts/ 下由 TTS 生成的音频
 
@@ -12,15 +13,18 @@ ASR、翻译与语音合成能力分别复用 services/asr.py、services/llm.py�
 不在本文件重复实现。
 """
 
+import json
 import os
 import tempfile
+import time
+import uuid
 from pathlib import Path
 
-from flask import Flask, jsonify, render_template, request, send_from_directory, url_for
+from flask import Flask, Response, jsonify, render_template, request, send_from_directory, stream_with_context, url_for
 from werkzeug.exceptions import NotFound, RequestEntityTooLarge
 
 from services.asr import transcribe
-from services.llm import cantonese_notice_summary, translate
+from services.llm import cantonese_notice_summary, cantonese_social_styles, translate
 from services.tts import synthesize
 
 MAX_CONTENT_LENGTH = 10 * 1024 * 1024  # 10MB
@@ -214,6 +218,56 @@ def api_notice_speak():
         return _failure("服务内部错误，请稍后重试", "internal", 500)
 
 
+@app.post("/api/cantonese-styles")
+def api_cantonese_styles():
+    """一次生成朋友聊天与礼貌正式两种粤语，并分别合成音频。"""
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return _failure("请求体必须是 JSON 对象", "input", 400)
+
+    text = data.get("text")
+    if not isinstance(text, str) or not text.strip():
+        return _failure("text 必须是非空字符串", "input", 400)
+    content = text.strip()
+    if len(content) > MAX_TTS_TEXT_LENGTH:
+        return _failure(f"text 不能超过 {MAX_TTS_TEXT_LENGTH} 字符", "input", 400)
+
+    try:
+        result = cantonese_social_styles(content)
+        if not result.get("ok"):
+            return _failure(result.get("error") or "生成粤语双风格文本失败", "llm", 502)
+
+        styles = {}
+        for style in ("friend", "formal"):
+            item = result[style]
+            spoken = item["text"]
+            if len(spoken) > MAX_TTS_TEXT_LENGTH:
+                return _failure(
+                    f"{style} 粤语稿超过 {MAX_TTS_TEXT_LENGTH} 字符，无法合成语音",
+                    "tts",
+                    400,
+                )
+
+            tts_result = synthesize(spoken, "yue")
+            if not tts_result.get("ok"):
+                return _failure(tts_result.get("error") or "粤语音频合成失败", "tts", 502)
+
+            audio_file = _tts_audio_file(tts_result.get("audio_path"))
+            if audio_file is None:
+                return _failure("语音合成结果无效或音频文件不可用", "tts", 502)
+
+            styles[style] = {
+                "text": spoken,
+                "jyutping": item["jyutping"],
+                "audio_url": url_for("api_audio", filename=audio_file.name),
+            }
+
+        return jsonify({"ok": True, **styles})
+    except Exception:
+        # 兜底：不把异常细节（可能含密钥、请求头等）返回客户端
+        return _failure("服务内部错误，请稍后重试", "internal", 500)
+
+
 @app.get("/api/audio/<filename>")
 def api_audio(filename):
     """播放 data/tts/ 下的音频文件，拒绝路径穿越与不支持的扩展名。"""
@@ -229,12 +283,12 @@ def api_audio(filename):
 def api_pipeline():
     """上传音频 → 语音识别 → 文本转换 → 语音合成。
 
-    multipart 字段：
-        audio        待处理音频（必填）
-        source_lang  源语言，默认 yue（粤语）
-        target_lang  目标语言，默认 zh（普通话）
-    仅支持粤语与普通话之间的双向转换，TTS 使用 target_lang 对应音色。
+    默认保留完整 JSON 响应；请求 Accept: application/x-ndjson 时，ASR 和译文
+    完成后各立即发送一行，最后发送音频结果，处理顺序与完整音频保持不变。
     """
+    started = time.perf_counter()
+    request_id = request.headers.get("X-Request-Id") or uuid.uuid4().hex[:12]
+    timing = {}
     audio = request.files.get("audio")
     if audio is None or not audio.filename:
         return _failure("缺少音频文件，字段名应为 audio", "input", 400)
@@ -249,55 +303,149 @@ def api_pipeline():
     suffix = _safe_suffix(audio.filename)
     fd, tmp_path = tempfile.mkstemp(suffix=suffix)
     os.close(fd)
-    try:
-        try:
-            audio.save(tmp_path)
-            if os.path.getsize(tmp_path) == 0:
-                return _failure("上传的音频文件为空", "input", 400)
-        except OSError:
-            return _failure("音频文件保存或读取失败", "input", 500)
 
-        asr_result = transcribe(tmp_path, language=source)
-        if not asr_result.get("ok"):
-            return _failure(asr_result.get("error") or "语音识别失败", "asr", 502)
-        asr_text = asr_result.get("text") or ""
-
-        llm_result = translate(asr_text, source, target)
-        if not llm_result.get("ok"):
-            return _failure(llm_result.get("error") or "文本转换失败", "translate", 502)
-        translated_text = llm_result.get("text") or ""
-
-        if len(translated_text) > MAX_TTS_TEXT_LENGTH:
-            return _failure(
-                f"转换后的文本超过 {MAX_TTS_TEXT_LENGTH} 字符，无法合成语音",
-                "tts",
-                400,
-            )
-
-        tts_result = synthesize(translated_text, target)
-        if not tts_result.get("ok"):
-            return _failure(tts_result.get("error") or "语音合成失败", "tts", 502)
-
-        audio_file = _tts_audio_file(tts_result.get("audio_path"))
-        if audio_file is None:
-            return _failure("语音合成结果无效或音频文件不可用", "tts", 502)
-
-        return jsonify(
-            {
-                "ok": True,
-                "asr_text": asr_text,
-                "translated_text": translated_text,
-                "audio_url": url_for("api_audio", filename=audio_file.name),
-            }
-        )
-    except Exception:
-        # 兜底：不把异常细节（可能含密钥、请求头等）返回客户端
-        return _failure("服务内部错误，请稍后重试", "internal", 500)
-    finally:
+    def remove_temp():
         try:
             os.remove(tmp_path)
         except OSError:
             pass
+
+    stage_started = time.perf_counter()
+    try:
+        audio.save(tmp_path)
+        audio_bytes = os.path.getsize(tmp_path)
+        timing["audio_save_ms"] = round((time.perf_counter() - stage_started) * 1000, 1)
+    except OSError:
+        remove_temp()
+        return _failure("音频文件保存或读取失败", "input", 500)
+    if audio_bytes == 0:
+        remove_temp()
+        return _failure("上传的音频文件为空", "input", 400)
+
+    def pipeline_events():
+        try:
+            stage_started = time.perf_counter()
+            asr_result = transcribe(tmp_path, language=source)
+            timing["asr_total_ms"] = round((time.perf_counter() - stage_started) * 1000, 1)
+            if not asr_result.get("ok"):
+                yield {
+                    "type": "error", "ok": False, "stage": "asr", "_status": 502,
+                    "error": asr_result.get("error") or "语音识别失败",
+                }
+                return
+            asr_text = asr_result.get("text") or ""
+            yield {
+                "type": "asr", "ok": True, "request_id": request_id,
+                "asr_text": asr_text, "timing_ms": dict(timing),
+            }
+
+            stage_started = time.perf_counter()
+            llm_result = translate(asr_text, source, target)
+            timing["translate_total_ms"] = round((time.perf_counter() - stage_started) * 1000, 1)
+            if not llm_result.get("ok"):
+                yield {
+                    "type": "error", "ok": False, "stage": "translate", "_status": 502,
+                    "error": llm_result.get("error") or "文本转换失败",
+                }
+                return
+            translated_text = llm_result.get("text") or ""
+            yield {
+                "type": "translation", "ok": True, "request_id": request_id,
+                "asr_text": asr_text, "translated_text": translated_text,
+                "timing_ms": dict(timing),
+            }
+
+            if len(translated_text) > MAX_TTS_TEXT_LENGTH:
+                yield {
+                    "type": "error", "ok": False, "stage": "tts", "_status": 400,
+                    "error": f"转换后的文本超过 {MAX_TTS_TEXT_LENGTH} 字符，无法合成语音",
+                }
+                return
+
+            stage_started = time.perf_counter()
+            tts_result = synthesize(translated_text, target)
+            timing["tts_total_ms"] = round((time.perf_counter() - stage_started) * 1000, 1)
+            if not tts_result.get("ok"):
+                yield {
+                    "type": "error", "ok": False, "stage": "tts", "_status": 502,
+                    "error": tts_result.get("error") or "语音合成失败",
+                }
+                return
+
+            audio_file = _tts_audio_file(tts_result.get("audio_path"))
+            if audio_file is None:
+                yield {
+                    "type": "error", "ok": False, "stage": "tts", "_status": 502,
+                    "error": "语音合成结果无效或音频文件不可用",
+                }
+                return
+
+            timing["server_total_ms"] = round((time.perf_counter() - started) * 1000, 1)
+            service_timing = {
+                "asr": asr_result.get("timing_ms") or {},
+                "translate": llm_result.get("timing_ms") or {},
+                "tts": tts_result.get("timing_ms") or {},
+            }
+            print(
+                "PipelinePerf "
+                + json.dumps(
+                    {
+                        "request_id": request_id,
+                        "source": source,
+                        "target": target,
+                        "audio_bytes": audio_bytes,
+                        "timing_ms": timing,
+                        "service_timing_ms": service_timing,
+                    },
+                    ensure_ascii=False,
+                ),
+                flush=True,
+            )
+            yield {
+                "type": "result",
+                "ok": True,
+                "request_id": request_id,
+                "asr_text": asr_text,
+                "translated_text": translated_text,
+                "audio_url": url_for("api_audio", filename=audio_file.name),
+                "timing_ms": timing,
+                "service_timing_ms": service_timing,
+            }
+        except Exception:
+            # 兜底：不把异常细节（可能含密钥、请求头等）返回客户端
+            yield {
+                "type": "error", "ok": False, "stage": "internal", "_status": 500,
+                "error": "服务内部错误，请稍后重试",
+            }
+        finally:
+            remove_temp()
+
+    if "application/x-ndjson" in request.headers.get("Accept", ""):
+        def ndjson():
+            for event in pipeline_events():
+                event.pop("_status", None)
+                yield json.dumps(event, ensure_ascii=False) + "\n"
+
+        return Response(
+            stream_with_context(ndjson()),
+            content_type="application/x-ndjson; charset=utf-8",
+            headers={
+                "Cache-Control": "no-store",
+                "X-Accel-Buffering": "no",
+                "X-Request-Id": request_id,
+            },
+        )
+
+    try:
+        for event in pipeline_events():
+            if event["type"] == "error":
+                return _failure(event["error"], event["stage"], event["_status"])
+            if event["type"] == "result":
+                event.pop("type")
+                return jsonify(event)
+        return _failure("服务没有返回处理结果", "internal", 500)
+    finally:
+        remove_temp()
 
 
 if __name__ == "__main__":

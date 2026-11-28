@@ -12,6 +12,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.provider.OpenableColumns
+import android.util.Log
 import android.view.MotionEvent
 import android.view.View
 import android.widget.Button
@@ -23,7 +24,7 @@ import java.io.File
  * 面对面交流页：录音 → 上传 /api/pipeline → 展示原话、译文并播放译文音频。
  * 同时保留「选择已有录音」和「输入文字」两条离线可进入的路径。
  */
-class ConversationActivity : Activity() {
+class ConversationActivity : ModeActivity() {
 
     private lateinit var btnRecord: Button
     private lateinit var btnRetry: Button
@@ -43,15 +44,19 @@ class ConversationActivity : Activity() {
 
     private lateinit var sourceLang: String
     private lateinit var targetLang: String
+    private var currentDirection = "zh2yue"
+    private var sceneTitle = ""
     private var recorder: MediaRecorder? = null
     private var recordFile: File? = null
     private var lastRecordFile: File? = null
     private var audioUrl: String? = null
     private var recording = false
     private var busy = false
-    private var holdToTalk = false
     private var tapMode = false
-    private var pressStartedAt = 0L
+    private var processStartedAt = 0L
+    private var textShownAt = 0L
+    private var perfCounter = 0
+    private var activePerfId = ""
     private var remainingSeconds = 30
 
     private val handler = Handler(Looper.getMainLooper())
@@ -80,54 +85,42 @@ class ConversationActivity : Activity() {
         bindViews()
         player.speechRate = Prefs.speechRate(this)
 
-        val direction = intent.getStringExtra(EXTRA_DIRECTION) ?: "zh2yue"
-        if (direction == "yue2zh") {
-            sourceLang = "yue"
-            targetLang = "zh"
-        } else {
-            sourceLang = "zh"
-            targetLang = "yue"
+        sceneTitle = intent.getStringExtra(EXTRA_TITLE).orEmpty()
+        val configured = Prefs.defaultDirection(this)
+        val intentDirection = intent.getStringExtra(EXTRA_DIRECTION)
+        val initialDirection = when {
+            configured == "yue2zh" || configured == "zh2yue" -> configured
+            intentDirection != null -> intentDirection
+            else -> Prefs.lastDirection(this)
         }
-        val directionLabel = if (sourceLang == "zh") "普通话 → 粤语" else "粤语 → 普通话"
-        val sceneTitle = intent.getStringExtra(EXTRA_TITLE).orEmpty()
-        tvDirection.text = if (sceneTitle.isBlank()) directionLabel else "$sceneTitle · $directionLabel"
-        holdToTalk = intent.getBooleanExtra(EXTRA_HOLD_TO_TALK, false)
-        if (holdToTalk) btnRecord.text = "按住说话"
-        tvSourceLabel.text = getString(
-            if (sourceLang == "zh") R.string.source_label_zh else R.string.source_label_yue
-        )
-        tvTargetLabel.text = getString(
-            if (targetLang == "yue") R.string.target_label_yue else R.string.target_label_zh
-        )
+        applyDirection(initialDirection)
 
-        findViewById<View>(R.id.btn_back).setOnClickListener { finish() }
-        if (holdToTalk) {
-            attachHoldRecord()
-        } else {
-            btnRecord.setOnClickListener {
-                if (recording) stopAndUpload() else ensurePermissionAndRecord()
-            }
-        }
-        btnRetry.setOnClickListener {
+        btnRecord.text = "按住说话"
+
+        bindAction(findViewById(R.id.btn_back), "返回", R.raw.prompt_back) { finish() }
+        bindAction(tvDirection, "切换翻译方向", R.raw.prompt_switch_direction) { toggleDirection() }
+        attachHoldRecord()
+        bindAction(btnRetry, "重试上传", R.raw.prompt_retry) {
             val file = lastRecordFile
             if (file == null) {
                 tvStatus.text = "没有可重试的录音，请重新录音。"
             } else {
                 tvStatus.text = "正在重试上传……"
-                upload(file, "record_retry.m4a")
+                processStartedAt = SystemClock.elapsedRealtime()
+                textShownAt = 0L
+                val requestId = "face-${++perfCounter}"
+                activePerfId = requestId
+                upload(file, "record_retry.m4a", requestId)
             }
         }
-        btnPlay.setOnClickListener { audioUrl?.let { playAudio(it) } }
-        btnPick.setOnClickListener { pickAudioFile() }
-        btnText.setOnClickListener { translateText() }
+        bindAction(btnPlay, "播放或重播译文", R.raw.prompt_replay) { audioUrl?.let { playAudio(it) } }
+        bindAction(btnPick, "选择已有录音", R.raw.prompt_pick_audio) { pickAudioFile() }
+        bindAction(btnText, "转换文字", R.raw.prompt_convert_text) { translateText() }
 
-        val autoRecord = intent.getBooleanExtra(EXTRA_AUTO_RECORD, false)
-        if (autoRecord && hasMicPermission()) {
-            handler.post { startRecording() }
-        } else if (!hasMicPermission()) {
-            tvStatus.text = permissionHint()
+        tvStatus.text = if (hasMicPermission()) {
+            "按住下方按钮开口，松开就翻译。也可使用下方已有录音 / 文字。"
         } else {
-            tvStatus.text = "点「开始录音」说话，或使用下方已有录音 / 文字。"
+            permissionHint()
         }
     }
 
@@ -149,34 +142,82 @@ class ConversationActivity : Activity() {
         etText = findViewById(R.id.et_text)
     }
 
+    private fun applyDirection(direction: String) {
+        currentDirection = if (direction == "yue2zh") "yue2zh" else "zh2yue"
+        sourceLang = if (currentDirection == "yue2zh") "yue" else "zh"
+        targetLang = if (currentDirection == "yue2zh") "zh" else "yue"
+        val label = if (sourceLang == "zh") "普通话 → 粤语" else "粤语 → 普通话"
+        tvDirection.text = if (sceneTitle.isBlank()) label else "$sceneTitle · $label"
+        tvSourceLabel.text = getString(
+            if (sourceLang == "zh") R.string.source_label_zh else R.string.source_label_yue
+        )
+        tvTargetLabel.text = getString(
+            if (targetLang == "yue") R.string.target_label_yue else R.string.target_label_zh
+        )
+        Prefs.setLastDirection(this, currentDirection)
+    }
+
+    private fun toggleDirection() {
+        if (recording || busy) {
+            tvStatus.text = "正在录音或处理上一句，完成后再切换方向。"
+            return
+        }
+        applyDirection(if (currentDirection == "zh2yue") "yue2zh" else "zh2yue")
+        attachHoldRecord()
+        val label = if (currentDirection == "zh2yue") "普通话 → 粤语" else "粤语 → 普通话"
+        tvStatus.text = "已切换为$label，可以按新方向录音或转换文字。"
+    }
+
     private fun attachHoldRecord() {
+        val label = if (sourceLang == "zh") "按住说普通话" else "按住讲粤语"
+        var waitingHint = false
+        btnRecord.contentDescription = "$label。粤伴生活第一次轻点提示，第二次按住录音；粤学模式直接按住"
+        btnRecord.setOnClickListener {
+            if (busy) {
+                tvStatus.text = "上一句还在处理，请稍等。"
+                return@setOnClickListener
+            }
+            if (recording) {
+                stopAndUpload()
+                return@setOnClickListener
+            }
+            if (!confirmAction(btnRecord, label, recordPrompt(), showButtonConfirmation = false)) return@setOnClickListener
+            ensurePermissionAndRecord()
+            if (recording) {
+                tapMode = true
+                tvStatus.text = "正在听……无障碍操作已启动，再点一下按钮结束。"
+            }
+        }
         btnRecord.setOnTouchListener { view, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
+                    waitingHint = false
                     if (busy) {
                         tvStatus.text = "上一句还在处理，请稍等。"
                         return@setOnTouchListener true
                     }
+                    if (recording && tapMode) return@setOnTouchListener true
                     if (!recording) {
-                        pressStartedAt = SystemClock.elapsedRealtime()
+                        if (Prefs.mode(this) == "civic" && !isPendingAction(btnRecord)) {
+                            waitingHint = true
+                            return@setOnTouchListener true
+                        }
+                        clearPendingAction()
                         ensurePermissionAndRecord()
                     }
                     true
                 }
                 MotionEvent.ACTION_UP -> {
-                    if (recording) {
-                        if (tapMode) {
-                            stopAndUpload()
-                        } else if (SystemClock.elapsedRealtime() - pressStartedAt < 450L) {
-                            tapMode = true
-                            tvStatus.text = "正在听……不方便长按的话，再点一下按钮结束。"
-                        } else {
-                            stopAndUpload()
-                        }
+                    if (waitingHint) {
+                        waitingHint = false
+                        confirmAction(btnRecord, label, recordPrompt(), showButtonConfirmation = false)
+                    } else if (recording) {
+                        stopAndUpload()
                     }
                     true
                 }
                 MotionEvent.ACTION_CANCEL -> {
+                    waitingHint = false
                     if (recording && !tapMode) cancelRecording()
                     true
                 }
@@ -194,6 +235,8 @@ class ConversationActivity : Activity() {
         }
     }
 
+    private fun recordPrompt(): Int = if (sourceLang == "zh") R.raw.prompt_hold_zh else R.raw.prompt_hold_yue
+
     private fun cancelRecording() {
         recording = false
         tapMode = false
@@ -206,6 +249,7 @@ class ConversationActivity : Activity() {
         } catch (_: Exception) {
         }
         releaseRecorder()
+        Haptics.recordingStopped(this)
         recordFile?.delete()
         recordFile = null
         tvStatus.text = "已取消本次录音，可以重新按住说话。"
@@ -238,10 +282,8 @@ class ConversationActivity : Activity() {
         }
         if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
             startRecording()
-            if (holdToTalk) {
-                tapMode = true
-                tvStatus.text = "麦克风已允许，正在听……再点一下按钮结束。"
-            }
+            tapMode = true
+            tvStatus.text = "麦克风已允许，正在听……再点一下按钮结束。"
         } else {
             tvStatus.text = permissionHint()
         }
@@ -250,6 +292,8 @@ class ConversationActivity : Activity() {
     @Suppress("DEPRECATION")
     private fun startRecording() {
         if (recording) return
+        stopPromptAudio()
+        player.stop()
         val file = File(cacheDir, "record_${System.currentTimeMillis()}.m4a")
         try {
             val mr = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -276,7 +320,9 @@ class ConversationActivity : Activity() {
 
         recordFile = file
         recording = true
+        activePerfId = ""
         tapMode = false
+        Haptics.recordingStarted(this)
         remainingSeconds = 30
         audioUrl = null
         tvAsr.text = getString(R.string.waiting_record)
@@ -286,12 +332,8 @@ class ConversationActivity : Activity() {
         btnRetry.visibility = View.GONE
         tvTimer.visibility = View.VISIBLE
         tvTimer.text = "剩余 30 秒"
-        tvStatus.text = if (holdToTalk) {
-            "正在听……松开按钮结束，最长 30 秒。"
-        } else {
-            "正在听……说完了请点「我说完了」，最长 30 秒。"
-        }
-        btnRecord.text = if (holdToTalk) "正在听，松手结束" else getString(R.string.stop_record)
+        tvStatus.text = "正在听……松开按钮结束，最长 30 秒。"
+        btnRecord.text = "正在听，松手结束"
 
         handler.postDelayed(tick, 1000)
         handler.postDelayed(autoStop, MAX_RECORD_MS)
@@ -299,12 +341,13 @@ class ConversationActivity : Activity() {
 
     private fun stopAndUpload() {
         if (!recording) return
+        val releasedAt = SystemClock.elapsedRealtime()
         recording = false
         tapMode = false
         handler.removeCallbacks(tick)
         handler.removeCallbacks(autoStop)
         tvTimer.visibility = View.GONE
-        btnRecord.text = if (holdToTalk) "按住说话" else getString(R.string.start_record)
+        btnRecord.text = "按住说话"
 
         val file = recordFile
         try {
@@ -316,6 +359,7 @@ class ConversationActivity : Activity() {
             return
         }
         releaseRecorder()
+        Haptics.recordingStopped(this)
 
         if (file == null || !file.exists() || file.length() < 1000) {
             file?.delete()
@@ -323,8 +367,17 @@ class ConversationActivity : Activity() {
             return
         }
         lastRecordFile = file
+        processStartedAt = releasedAt
+        textShownAt = 0L
+        val requestId = "face-${++perfCounter}"
+        activePerfId = requestId
+        Log.i(
+            "TranslationPerf",
+            "phase=record_end request_id=$requestId direction=$currentDirection " +
+                "audio_bytes=${file.length()} finalize_ms=${SystemClock.elapsedRealtime() - releasedAt}",
+        )
         tvStatus.text = "说完了，正在识别并翻译……"
-        upload(file, "record.m4a")
+        upload(file, "record.m4a", requestId)
     }
 
     private fun releaseRecorder() {
@@ -339,39 +392,84 @@ class ConversationActivity : Activity() {
         recorder = null
     }
 
-    private fun upload(file: File, uploadName: String) {
+    private fun upload(file: File, uploadName: String, requestId: String) {
         if (busy) return
         busy = true
+        val requestDirection = currentDirection
+        val requestSource = sourceLang
+        val requestTarget = targetLang
+        audioUrl = null
         btnRecord.isEnabled = false
         btnRetry.isEnabled = false
         btnPlay.isEnabled = false
+        btnPlay.visibility = View.GONE
         btnRetry.visibility = View.GONE
         tvAsr.text = "正在识别原话……"
         tvTranslated.text = "正在生成译文……"
+        tvPlayStatus.text = ""
 
         Thread {
             try {
-                val result = ApiClient.pipeline(file, uploadName, sourceLang, targetLang)
+                val result = ApiClient.pipeline(
+                    file = file,
+                    fileName = uploadName,
+                    sourceLang = requestSource,
+                    targetLang = requestTarget,
+                    requestId = requestId,
+                    onAsr = { asrText ->
+                        runOnUiThread {
+                            if (requestId != activePerfId) return@runOnUiThread
+                            tvAsr.text = asrText.ifBlank { "（没有识别到清晰人声）" }
+                            tvStatus.text = "已识别原话，正在生成译文……"
+                            Log.i(
+                                "TranslationPerf",
+                                "phase=asr_shown request_id=$requestId direction=$requestDirection " +
+                                    "release_to_asr_ms=${SystemClock.elapsedRealtime() - processStartedAt} asr=$asrText",
+                            )
+                        }
+                    },
+                    onTranslation = { asrText, translatedText ->
+                        runOnUiThread {
+                            if (requestId != activePerfId) return@runOnUiThread
+                            showPipelineText(requestDirection, asrText, translatedText, requestId)
+                        }
+                    },
+                )
                 runOnUiThread {
+                    if (requestId != activePerfId) return@runOnUiThread
                     busy = false
                     btnRecord.isEnabled = true
                     btnRetry.isEnabled = true
-                    tvAsr.text = result.asrText.ifBlank { "（没有识别到清晰人声）" }
-                    tvTranslated.text = result.translatedText.ifBlank { "（没有返回译文）" }
-                    tvStatus.text = "转换完成。可以播放译文，也可以再录一句。"
+                    if (textShownAt == 0L) {
+                        showPipelineText(requestDirection, result.asrText, result.translatedText, requestId)
+                    }
                     audioUrl = result.audioUrl
                     btnPlay.visibility = View.VISIBLE
                     btnPlay.isEnabled = true
-                    playAudio(result.audioUrl)
+                    tvStatus.text = "转换完成。"
+                    if (Prefs.autoPlay(this@ConversationActivity)) {
+                        playAudio(
+                            result.audioUrl,
+                            measureLatency = true,
+                            requestId = requestId,
+                            direction = requestDirection,
+                        )
+                    } else {
+                        btnPlay.text = "重播译文"
+                        tvPlayStatus.text = "已关闭自动朗读，可点「重播译文」播放。"
+                    }
                 }
             } catch (e: Exception) {
                 runOnUiThread {
+                    if (requestId != activePerfId) return@runOnUiThread
                     busy = false
                     btnRecord.isEnabled = true
                     btnRetry.isEnabled = true
                     tvStatus.text = e.message ?: "转换失败，请重试。"
-                    tvAsr.text = "这次没有拿到原话。"
-                    tvTranslated.text = "这次没有拿到译文。"
+                    if (textShownAt == 0L) {
+                        tvAsr.text = "这次没有拿到原话。"
+                        tvTranslated.text = "这次没有拿到译文。"
+                    }
                     btnRetry.visibility = if (lastRecordFile != null) View.VISIBLE else View.GONE
                     btnPlay.isEnabled = audioUrl != null
                 }
@@ -379,13 +477,56 @@ class ConversationActivity : Activity() {
         }.start()
     }
 
-    private fun playAudio(url: String) {
+    private fun showPipelineText(
+        direction: String,
+        asrText: String,
+        translatedText: String,
+        requestId: String,
+    ) {
+        if (textShownAt != 0L) return
+        textShownAt = SystemClock.elapsedRealtime()
+        val textMs = textShownAt - processStartedAt
+        tvAsr.text = asrText.ifBlank { "（没有识别到清晰人声）" }
+        tvTranslated.text = translatedText.ifBlank { "（没有返回译文）" }
+        tvStatus.text = "译文已显示，正在准备语音。松手到译文 $textMs ms。"
+        Prefs.setLastDirection(this, direction)
+        Log.i(
+            "TranslationPerf",
+            "phase=text_shown request_id=$requestId direction=$direction " +
+                "release_to_text_ms=$textMs asr=$asrText translated=$translatedText",
+        )
+    }
+
+    private fun playAudio(
+        url: String,
+        measureLatency: Boolean = false,
+        requestId: String = activePerfId,
+        direction: String = currentDirection,
+    ) {
         btnPlay.text = getString(R.string.replay_result)
         tvPlayStatus.text = "正在播放译文……"
         player.playUrl(
             url,
-            onError = { message -> tvPlayStatus.text = message },
-            onComplete = { tvPlayStatus.text = "播放结束，可点「重播译文」。" },
+            onError = { message ->
+                if (requestId == activePerfId) tvPlayStatus.text = message
+            },
+            onComplete = {
+                if (requestId == activePerfId) tvPlayStatus.text = "播放结束，可点「重播译文」。"
+            },
+            onStarted = {
+                if (requestId == activePerfId && measureLatency && processStartedAt > 0) {
+                    val now = SystemClock.elapsedRealtime()
+                    val textMs = textShownAt - processStartedAt
+                    val soundMs = now - processStartedAt
+                    tvStatus.text = "松手到译文 $textMs ms，到第一声 $soundMs ms。"
+                    Log.i(
+                        "TranslationPerf",
+                        "phase=first_sound request_id=$requestId direction=$direction " +
+                            "release_to_text_ms=$textMs release_to_first_sound_ms=$soundMs " +
+                            "text_to_sound_ms=${now - textShownAt}",
+                    )
+                }
+            },
         )
     }
 
@@ -420,8 +561,12 @@ class ConversationActivity : Activity() {
                 return
             }
             lastRecordFile = target
+            processStartedAt = SystemClock.elapsedRealtime()
+            textShownAt = 0L
+            val requestId = "face-${++perfCounter}"
+            activePerfId = requestId
             tvStatus.text = "已选择：$displayName，正在识别并翻译……"
-            upload(target, target.name)
+            upload(target, target.name, requestId)
         } catch (e: Exception) {
             tvStatus.text = "读取录音失败：${e.message ?: "未知错误"}"
         }
@@ -463,6 +608,10 @@ class ConversationActivity : Activity() {
         }.start()
     }
 
+    override fun onModeChanged(mode: String) {
+        if (recording) cancelRecording()
+    }
+
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
         if (recording) {
@@ -479,9 +628,7 @@ class ConversationActivity : Activity() {
 
     companion object {
         const val EXTRA_DIRECTION = "direction"
-        const val EXTRA_AUTO_RECORD = "auto_record"
         const val EXTRA_TITLE = "title"
-        const val EXTRA_HOLD_TO_TALK = "hold_to_talk"
 
         private const val REQUEST_MIC = 2001
         private const val REQUEST_FILE = 2002
