@@ -240,6 +240,8 @@ document.addEventListener("DOMContentLoaded", () => {
                     result: item.result,
                     source: typeof item.source === "string" ? item.source : "",
                     time: typeof item.time === "string" ? item.time : "",
+                    audio_url: typeof item.audio_url === "string" ? item.audio_url : "",
+                    favorite: Boolean(item.favorite),
                 }));
         }
     } catch {
@@ -269,9 +271,30 @@ document.addEventListener("DOMContentLoaded", () => {
         return button;
     }
 
+    function dateGroupLabel(value) {
+        const date = new Date(value);
+        if (Number.isNaN(date.getTime())) return "较早";
+        const today = new Date();
+        const startToday = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+        const startDate = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+        const days = Math.round((startToday - startDate) / 86400000);
+        if (days === 0) return "今天";
+        if (days === 1) return "昨天";
+        return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,"0")}-${String(date.getDate()).padStart(2,"0")}`;
+    }
+
     function renderHistory() {
         historyList.replaceChildren();
+        let previousGroup = "";
         history.forEach((item, index) => {
+            const group = dateGroupLabel(item.time);
+            if (group !== previousGroup) {
+                const dateHeading = document.createElement("li");
+                dateHeading.className = "history-date";
+                dateHeading.textContent = group;
+                historyList.append(dateHeading);
+                previousGroup = group;
+            }
             const row = document.createElement("li");
             row.className = "history-item";
 
@@ -287,6 +310,9 @@ document.addEventListener("DOMContentLoaded", () => {
             const result = document.createElement("p");
             result.className = "history-result";
             result.textContent = item.result;
+            const source = document.createElement("p");
+            source.className = "history-source";
+            source.textContent = item.source ? `原话：${item.source}` : "原话未记录";
 
             const actions = document.createElement("div");
             actions.className = "history-actions";
@@ -295,10 +321,12 @@ document.addEventListener("DOMContentLoaded", () => {
             actions.append(
                 createActionButton("detail", "查看详情", index),
                 createActionButton("zoom", "放大译文", index),
+                createActionButton("favorite", item.favorite ? "取消收藏" : "收藏", index),
+                createActionButton("replay", item.audio_url ? "重播" : "无音频", index),
                 deleteButton
             );
 
-            row.append(head, result, actions);
+            row.append(head, source, result, actions);
             historyList.append(row);
         });
         historyEmpty.hidden = history.length > 0;
@@ -314,12 +342,14 @@ document.addEventListener("DOMContentLoaded", () => {
         renderHistory();
     }
 
-    function remember(direction, result, source) {
+    function remember(direction, result, source, audioUrl = "") {
         history = [{
             direction,
             result,
             source: typeof source === "string" ? source : "",
             time: new Date().toISOString(),
+            audio_url: typeof audioUrl === "string" ? audioUrl : "",
+            favorite: false,
         }, ...history].slice(0, 10);
         saveHistory();
     }
@@ -362,7 +392,12 @@ document.addEventListener("DOMContentLoaded", () => {
         const action = button.dataset.action;
         if (action === "detail") openDetail(index);
         else if (action === "zoom") openBigCard([{ label: targetLabel(item.direction), text: item.result }]);
-        else if (action === "delete") deleteHistory(index);
+        else if (action === "favorite") {
+            item.favorite = !item.favorite;
+            saveHistory();
+        } else if (action === "replay") {
+            if (item.audio_url) playUrl(item.audio_url, button);
+        } else if (action === "delete") deleteHistory(index);
     });
 
     clearHistory.addEventListener("click", () => {
@@ -454,7 +489,7 @@ document.addEventListener("DOMContentLoaded", () => {
 prepareMemo("cantonese", data.asr_text);
             translatedText.textContent = data.translated_text;
             resultAudio.src = data.audio_url;
-            remember("粤语 → 普通话", data.translated_text, data.asr_text);
+            remember("粤语 → 普通话", data.translated_text, data.asr_text, data.audio_url);
             showBigCantonese.disabled = false;
             audioStatus.textContent = "转换完成";
         } catch (error) {
@@ -508,7 +543,7 @@ prepareMemo("cantonese", data.asr_text);
 prepareMemo("mandarin", data.asr_text);
             translatedTextMandarin.textContent = data.translated_text;
             resultAudioMandarin.src = data.audio_url;
-            remember("普通话 → 粤语", data.translated_text, data.asr_text);
+            remember("普通话 → 粤语", data.translated_text, data.asr_text, data.audio_url);
             showBigMandarin.disabled = false;
             audioStatusMandarin.textContent = "转换完成";
         } catch (error) {
@@ -773,7 +808,7 @@ prepareMemo("mandarin", data.asr_text);
     }
 
     addLocalList(views.phrases, "我的短语", ["普通话", "粤语"], false);
-    todoList = addLocalList(views.history, "办事待办", ["待办事项"], true);
+    todoList = addLocalList(views.settings, "办事待办", ["待办事项"], true);
 
     const saveImage = makeButton("保存为图片", () => {
         const canvas = document.createElement("canvas");
@@ -819,6 +854,847 @@ prepareMemo("mandarin", data.asr_text);
         });
     });
     bigCardBody.after(saveImage);
+
+    // 双模式共用播放、设置和离线能力
+    const dualAudio = new Audio();
+    const dualCache = new Map();
+    const speechRate = document.getElementById("speech-rate");
+    const highContrast = document.getElementById("high-contrast");
+    let currentRate = 1;
+
+    function applyPlaybackRate() {
+        for (const audio of [dualAudio, voiceAudio, resultAudio, resultAudioMandarin]) {
+            audio.playbackRate = currentRate;
+            audio.preservesPitch = true;
+        }
+    }
+
+    function stopDualPlayback() {
+        dualAudio.pause();
+        voiceAudio.pause();
+        resultAudio.pause();
+        resultAudioMandarin.pause();
+        resetVoiceButton(voicePlayingButton);
+        voicePlayingButton = null;
+    }
+
+    async function playUrl(url, button, statusElement) {
+        if (!url) return false;
+        stopDualPlayback();
+        const idleLabel = button ? (button.dataset.idleLabel || button.textContent) : "";
+        if (button) {
+            button.dataset.idleLabel = idleLabel;
+            button.textContent = "播放中…";
+        }
+        dualAudio.src = url;
+        applyPlaybackRate();
+        try {
+            await dualAudio.play();
+            if (statusElement) statusElement.textContent = "正在播放";
+            return true;
+        } catch {
+            if (statusElement) statusElement.textContent = "浏览器限制自动播放，请再点一次播放按钮。";
+            if (button) button.textContent = "点这里播放";
+            return false;
+        } finally {
+            if (button && dualAudio.paused) button.textContent = idleLabel;
+        }
+    }
+    dualAudio.addEventListener("ended", () => {
+        document.querySelectorAll("[data-idle-label]").forEach((button) => {
+            button.textContent = button.dataset.idleLabel;
+        });
+    });
+
+    async function speakText(text, language, button, statusElement) {
+        const content = String(text || "").trim();
+        if (!content) return false;
+        const key = `${language}|${content}`;
+        try {
+            if (button) button.disabled = true;
+            if (statusElement) statusElement.textContent = "正在准备语音…";
+            let url = dualCache.get(key);
+            if (!url) {
+                const data = await post("/api/tts", {
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ text: content, language }),
+                });
+                url = data.audio_url;
+                dualCache.set(key, url);
+            }
+            return await playUrl(url, button, statusElement);
+        } catch (error) {
+            if (statusElement) statusElement.textContent = error.message || "语音生成失败，请重试";
+            else if (button) button.textContent = "播放失败，点我重试";
+            return false;
+        } finally {
+            if (button) button.disabled = false;
+        }
+    }
+
+    function safeElementPlay(audio, statusElement) {
+        applyPlaybackRate();
+        const playing = audio.play();
+        if (playing) {
+            playing.then(() => {
+                if (statusElement) statusElement.textContent = "转换完成，正在播放译文";
+            }).catch(() => {
+                if (statusElement) statusElement.textContent = "转换完成。浏览器限制自动播放，请点“重播译文”。";
+            });
+        }
+    }
+
+    try {
+        currentRate = Number(localStorage.getItem("meyeh-speech-rate")) || 1;
+        if (![1, .85, .7].includes(currentRate)) currentRate = 1;
+        highContrast.checked = localStorage.getItem("meyeh-high-contrast") === "1";
+    } catch { /* 使用默认设置 */ }
+    speechRate.value = String(currentRate);
+    document.documentElement.classList.toggle("high-contrast", highContrast.checked);
+    applyPlaybackRate();
+    for (const audio of [voiceAudio, resultAudio, resultAudioMandarin]) {
+        audio.addEventListener("play", applyPlaybackRate);
+    }
+    speechRate.addEventListener("change", () => {
+        currentRate = Number(speechRate.value) || 1;
+        applyPlaybackRate();
+        try { localStorage.setItem("meyeh-speech-rate", String(currentRate)); } catch { /* 本页仍生效 */ }
+    });
+    highContrast.addEventListener("change", () => {
+        document.documentElement.classList.toggle("high-contrast", highContrast.checked);
+        try { localStorage.setItem("meyeh-high-contrast", highContrast.checked ? "1" : "0"); } catch { /* 本页仍生效 */ }
+    });
+
+    // 粤伴生活：第一次提示，第二次确认；捕获阶段阻止原功能先执行
+    let companionPendingButton = null;
+    let companionHintGeneration = 0;
+    const confirmHint = document.createElement("p");
+    confirmHint.id = "confirm-hint";
+    confirmHint.setAttribute("role", "status");
+    confirmHint.hidden = true;
+    document.body.append(confirmHint);
+    function currentMode() {
+        return document.getElementById("view-chat").dataset.currentMode || "companion";
+    }
+    function companionHintText(button) {
+        if (button.dataset.companionHint) return button.dataset.companionHint;
+        if (button.dataset.mode === "learning") return "切换到粤学模式";
+        if (button.dataset.mode === "companion") return "切换到粤伴生活";
+        if (button.classList.contains("hold-button")) return "按住说话，松开转换";
+        const label = button.getAttribute("aria-label") || button.textContent.trim().replace(/\s+/g, " ");
+        return label || "这个按钮";
+    }
+    function resetCompanionConfirmation() {
+        companionHintGeneration += 1;
+        if (companionPendingButton) companionPendingButton.classList.remove("awaiting-confirm");
+        companionPendingButton = null;
+        confirmHint.hidden = true;
+        stopDualPlayback();
+    }
+    async function playCompanionHint(text, generation) {
+        try {
+            const key = `yue|${text}`;
+            let url = dualCache.get(key);
+            if (!url) {
+                const data = await post("/api/tts", {
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ text, language: "yue" }),
+                });
+                url = data.audio_url;
+                dualCache.set(key, url);
+            }
+            if (generation !== companionHintGeneration) return;
+            await playUrl(url);
+        } catch (error) {
+            if (generation === companionHintGeneration) {
+                confirmHint.textContent = `提示音播放失败：${error.message}。再点一次仍可确认。`;
+                confirmHint.hidden = false;
+            }
+        }
+    }
+    function armCompanionButton(button) {
+        resetCompanionConfirmation();
+        companionPendingButton = button;
+        button.classList.add("awaiting-confirm");
+        const hint = companionHintText(button);
+        confirmHint.textContent = `再点一次确认：${hint}`;
+        confirmHint.hidden = false;
+        const generation = ++companionHintGeneration;
+        playCompanionHint(hint, generation);
+    }
+    document.addEventListener("click", (event) => {
+        if (currentMode() !== "companion") return;
+        const button = event.target.closest("button, a[href]");
+        if (!button || button.disabled || button.classList.contains("hold-button")) return;
+        if (companionPendingButton === button) {
+            resetCompanionConfirmation();
+            return;
+        }
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        armCompanionButton(button);
+    }, true);
+    document.addEventListener("pointerdown", (event) => {
+        if (currentMode() !== "companion") return;
+        const button = event.target.closest(".hold-button");
+        if (!button || button.disabled) return;
+        if (companionPendingButton === button) {
+            resetCompanionConfirmation();
+            return;
+        }
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        armCompanionButton(button);
+    }, true);
+    document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape" && companionPendingButton) resetCompanionConfirmation();
+        if (![" ","Enter"].includes(event.key) || currentMode() !== "companion") return;
+        const button = event.target.closest?.(".hold-button");
+        if (!button || button.disabled) return;
+        if (companionPendingButton === button) {
+            resetCompanionConfirmation();
+            return;
+        }
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        armCompanionButton(button);
+    }, true);
+    window.addEventListener("pagehide", resetCompanionConfirmation);
+
+    // 模式切换：默认长者模式，刷新后恢复上次选择
+    const modeTitle = document.getElementById("mode-title");
+    const modeSubtitle = document.getElementById("mode-subtitle");
+    function applyMode(mode, save = true) {
+        resetCompanionConfirmation();
+        const learning = mode === "learning";
+        document.getElementById("companion-home").hidden = learning;
+        document.getElementById("learning-home").hidden = !learning;
+        document.getElementById("view-chat").dataset.currentMode = learning ? "learning" : "companion";
+        document.documentElement.dataset.mode = learning ? "learning" : "companion";
+        modeTitle.textContent = learning ? "粤学模式" : "粤伴生活";
+        modeSubtitle.textContent = learning ? "每日一句，边听边学，讲粤语更自然。" : "听得明白，讲得亲切，出门办事更安心。";
+        for (const item of document.querySelectorAll(".mode-switch [data-mode]")) {
+            const active = item.dataset.mode === (learning ? "learning" : "companion");
+            item.classList.toggle("active", active);
+            item.setAttribute("aria-pressed", String(active));
+        }
+        if (save) {
+            try { localStorage.setItem("meyeh-mode", learning ? "learning" : "companion"); } catch { /* 当前页仍生效 */ }
+        }
+        stopDualPlayback();
+        window.scrollTo(0, 0);
+    }
+    for (const button of document.querySelectorAll(".mode-switch [data-mode]")) {
+        button.addEventListener("click", () => applyMode(button.dataset.mode));
+    }
+    let initialMode = "companion";
+    try {
+        const savedMode = localStorage.getItem("meyeh-mode");
+        if (["companion", "learning"].includes(savedMode)) initialMode = savedMode;
+    } catch { /* 默认长者模式 */ }
+    applyMode(initialMode, false);
+    document.getElementById("young-translate-entry").addEventListener("click", () => {
+        document.getElementById("workspace").scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+
+    // 一键求助：显示普通话原句与粤语大字；朗读内容始终取屏幕上的粤语句子。
+    const helpOverlay = document.getElementById("help-overlay");
+    const helpText = document.getElementById("help-overlay-text");
+    const helpYue = document.getElementById("help-overlay-yue");
+    const helpYuePlay = document.getElementById("help-yue-play");
+    const helpYueNote = document.getElementById("help-yue-note");
+    const helpScenarios = document.getElementById("help-scenarios");
+    const helpUnavailable = "暂时无法朗读粤语，请直接把屏幕给对方看。";
+    document.getElementById("help-toggle").addEventListener("click", () => {
+        helpScenarios.hidden = !helpScenarios.hidden;
+    });
+    function showHelp(button) {
+        stopDualPlayback();
+        helpText.textContent = button.dataset.help;
+        helpYue.textContent = button.dataset.yue || "";
+        helpYuePlay.dataset.audio = button.dataset.audio || "";
+        helpYueNote.textContent = "";
+        helpOverlay.hidden = false;
+        document.body.classList.add("big-card-open");
+        helpYuePlay.focus({ preventScroll: true });
+    }
+    for (const button of document.querySelectorAll("[data-help]")) {
+        button.addEventListener("click", () => showHelp(button));
+    }
+    helpYuePlay.addEventListener("click", async () => {
+        const text = helpYue.textContent.trim();
+        if (!text) return;
+        const audio = helpYuePlay.dataset.audio;
+        let ok = false;
+        try {
+            if (audio) ok = await playUrl(audio, helpYuePlay, helpYueNote);
+            if (!ok) ok = await speakText(text, "yue", helpYuePlay, helpYueNote);
+        } catch { ok = false; }
+        if (helpYue.textContent.trim() !== text) return;
+        if (!ok) {
+            helpYuePlay.textContent = helpYuePlay.dataset.idleLabel;
+            helpYuePlay.disabled = false;
+            helpYueNote.textContent = helpUnavailable;
+        }
+    });
+    document.getElementById("help-back").addEventListener("click", () => {
+        helpOverlay.hidden = true;
+        document.body.classList.remove("big-card-open");
+        stopDualPlayback();
+        document.getElementById("help-toggle").focus();
+    });
+
+    // 四个生活入口
+    const noticePanel = document.getElementById("notice-panel");
+    const scenarioPanel = document.getElementById("scenario-panel");
+    const scenarioData = {
+        hospital: ["医院沟通", [
+            ["我头晕，想请医生看看。", "我頭暈，想請醫生睇下。"],
+            ["我对这个药过敏。", "我對呢隻藥過敏。"],
+            ["请问在哪里缴费取药？", "唔該，喺邊度交費攞藥？"],
+        ]],
+        shopping: ["买菜购物", [
+            ["这个多少钱？", "呢個幾多錢？"],
+            ["请帮我称一斤。", "唔該幫我秤一斤。"],
+            ["可以便宜一点吗？", "可唔可以平啲呀？"],
+        ]],
+        travel: ["出行问路", [
+            ["我应该在哪里下车？", "我應該喺邊度落車？"],
+            ["请问这路车去长寿路吗？", "唔該，呢路車去唔去長壽路？"],
+            ["到站请告诉我，谢谢。", "到站請話我知，唔該。"],
+        ]],
+    };
+    for (const tile of document.querySelectorAll("[data-feature]")) {
+        tile.addEventListener("click", () => {
+            const feature = tile.dataset.feature;
+            noticePanel.hidden = feature !== "notice";
+            scenarioPanel.hidden = feature === "notice";
+            if (feature === "notice") {
+                noticePanel.scrollIntoView({ behavior: "smooth", block: "start" });
+                return;
+            }
+            const [title, phrases] = scenarioData[feature];
+            document.getElementById("scenario-title").textContent = title;
+            const list = document.getElementById("scenario-list");
+            list.replaceChildren();
+            for (const [zh, yue] of phrases) {
+                const group = document.createElement("div");
+                group.className = "scenario-card phrase-group";
+                const card = document.createElement("button");
+                card.type = "button";
+                card.className = "phrase-card";
+                card.textContent = `${yue}\n${zh}`;
+                card.addEventListener("click", () => openBigCard([{ label: "粤语", text: yue }, { label: "普通话", text: zh }]));
+                const play = document.createElement("button");
+                play.type = "button";
+                play.className = "voice-button";
+                play.textContent = "播放粤语";
+                const status = document.createElement("p");
+                status.setAttribute("role", "status");
+                play.addEventListener("click", () => speakText(yue, "yue", play, status));
+                group.append(card, play, status);
+                list.append(group);
+            }
+            scenarioPanel.scrollIntoView({ behavior: "smooth", block: "start" });
+        });
+    }
+    document.getElementById("scenario-back").addEventListener("click", () => { scenarioPanel.hidden = true; });
+
+    // 拍照通知：识别 → 可编辑核对 → 粤语讲解与有依据的注意事项
+    const noticeImage = document.getElementById("notice-image");
+    const noticeText = document.getElementById("notice-text");
+    const noticeOcr = document.getElementById("notice-ocr");
+    const noticeExplain = document.getElementById("notice-explain");
+    const noticeOcrStatus = document.getElementById("notice-ocr-status");
+    const noticeExplainStatus = document.getElementById("notice-explain-status");
+    let noticePreviewUrl = "";
+    noticeImage.addEventListener("change", () => {
+        const file = noticeImage.files[0];
+        noticeOcr.disabled = !file;
+        if (!file) return;
+        if (noticePreviewUrl) URL.revokeObjectURL(noticePreviewUrl);
+        noticePreviewUrl = URL.createObjectURL(file);
+        const preview = document.getElementById("notice-preview");
+        preview.src = noticePreviewUrl;
+        preview.hidden = false;
+        document.getElementById("notice-image-name").textContent = `已选择：${file.name}`;
+        noticeOcrStatus.textContent = "可以开始识别，原有文字不会被清除。";
+    });
+    noticeOcr.addEventListener("click", async () => {
+        const file = noticeImage.files[0];
+        if (!file || noticeOcr.disabled) return;
+        const form = new FormData();
+        form.append("image", file);
+        noticeOcr.disabled = true;
+        noticeOcrStatus.textContent = "正在识别图片文字…";
+        try {
+            const data = await post("/api/ocr", { body: form });
+            noticeText.value = data.text || "";
+            noticeExplain.disabled = !noticeText.value.trim();
+            noticeOcrStatus.textContent = "识别完成，请核对并修改原文。";
+            noticeText.focus();
+        } catch (error) {
+            noticeOcrStatus.textContent = `识别失败：${error.message}。已录入的文字仍保留，可手动修改。`;
+        } finally {
+            noticeOcr.disabled = false;
+        }
+    });
+    noticeText.addEventListener("input", () => { noticeExplain.disabled = !noticeText.value.trim(); });
+    noticeExplain.addEventListener("click", async () => {
+        const text = noticeText.value.trim();
+        if (!text || noticeExplain.disabled) return;
+        noticeExplain.disabled = true;
+        noticeExplainStatus.textContent = "正在生成通俗粤语讲解…";
+        try {
+            const data = await post("/api/notice", {
+                headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }),
+            });
+            document.getElementById("notice-yue").textContent = data.explanation_yue;
+            document.getElementById("notice-play").dataset.text = data.explanation_yue;
+            for (const field of ["time", "location", "amount"]) {
+                document.getElementById(`notice-${field}`).textContent = data[field] || "未说明";
+            }
+            const notes = document.getElementById("notice-notes");
+            notes.replaceChildren();
+            const validNotes = Array.isArray(data.notes) ? data.notes : [];
+            if (!validNotes.length) {
+                const item = document.createElement("li"); item.textContent = "未说明"; notes.append(item);
+            } else {
+                for (const note of validNotes) {
+                    const item = document.createElement("li");
+                    item.textContent = note.evidence ? `${note.text}（原文：${note.evidence}）` : note.text;
+                    notes.append(item);
+                }
+            }
+            document.getElementById("notice-result").hidden = false;
+            noticeExplainStatus.textContent = "讲解已生成，可播放或重播。";
+        } catch (error) {
+            noticeExplainStatus.textContent = `生成失败：${error.message}。原文已保留，可重试。`;
+        } finally {
+            noticeExplain.disabled = false;
+        }
+    });
+
+    // 每日一句、听音猜乡音、连续打卡
+    const dailyEntries = [
+        ["早晨，今日好天呀。", "早上好，今天天气很好。", "zou2 san4, gam1 jat6 hou2 tin1 aa3.", "早上遇见邻居、朋友时打招呼。"],
+        ["你食咗饭未呀？", "你吃饭了吗？", "nei5 sik6 zo2 faan6 mei6 aa3?", "熟人之间日常问候。"],
+        ["唔该，请问地铁站喺边度？", "请问，地铁站在哪里？", "m4 goi1, cing2 man6 dei6 tit3 zaam6 hai2 bin1 dou6?", "外出问路和乘坐公共交通。"],
+    ];
+    const now = new Date();
+    const dayIndex = Math.floor((now - new Date(now.getFullYear(), 0, 0)) / 86400000) % dailyEntries.length;
+    const daily = dailyEntries[dayIndex];
+    document.getElementById("daily-date").textContent = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}-${String(now.getDate()).padStart(2,"0")}`;
+    for (const [id, value] of [["daily-yue",daily[0]],["daily-zh",daily[1]],["daily-jyutping",daily[2]],["daily-scene",daily[3]]]) {
+        document.getElementById(id).textContent = value;
+    }
+    document.getElementById("daily-play").dataset.text = daily[0];
+
+    function localDateKey(date) {
+        return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,"0")}-${String(date.getDate()).padStart(2,"0")}`;
+    }
+    function readStudy() {
+        try { return JSON.parse(localStorage.getItem("meyeh-study")) || { last: "", streak: 0 }; }
+        catch { return { last: "", streak: 0 }; }
+    }
+    function renderStudy() {
+        const study = readStudy();
+        document.getElementById("study-streak").textContent = Number(study.streak) || 0;
+        document.getElementById("study-today").textContent = study.last === localDateKey(new Date()) ? "今天已打卡" : "今天未打卡";
+    }
+    function readLearningHistory() {
+        try {
+            const saved = JSON.parse(localStorage.getItem("meyeh-learning-history"));
+            return Array.isArray(saved) ? saved.filter(item => item && typeof item.yue === "string" && typeof item.zh === "string") : [];
+        } catch { return []; }
+    }
+    function renderLearningHistory() {
+        const items = readLearningHistory();
+        const container = document.getElementById("learning-history-list");
+        container.replaceChildren();
+        document.getElementById("learning-history-empty").hidden = items.length > 0;
+        let previousGroup = "";
+        for (const item of items) {
+            const group = dateGroupLabel(item.time);
+            if (group !== previousGroup) {
+                const heading = document.createElement("h3");
+                heading.className = "history-date";
+                heading.textContent = group;
+                container.append(heading);
+                previousGroup = group;
+            }
+            const card = document.createElement("article");
+            card.className = "learning-record";
+            const icon = document.createElement("img");
+            icon.src = "/static/icons/feature-shopping.svg";
+            icon.alt = "";
+            const body = document.createElement("div");
+            const scene = document.createElement("span");
+            scene.className = "record-scene";
+            scene.textContent = item.scene || "听音猜乡音";
+            const yue = document.createElement("strong");
+            yue.textContent = item.yue;
+            const zh = document.createElement("p");
+            zh.textContent = item.zh;
+            body.append(scene, yue, zh);
+            const replay = document.createElement("button");
+            replay.type = "button";
+            replay.className = "voice-button";
+            replay.textContent = "听粤语";
+            replay.addEventListener("click", () => speakText(item.yue, "yue", replay));
+            card.append(icon, body, replay);
+            container.append(card);
+        }
+    }
+    function recordLearning(question) {
+        const items = readLearningHistory();
+        const today = localDateKey(new Date());
+        if (items.some(item => localDateKey(new Date(item.time)) === today && item.yue === question.yue)) return;
+        items.unshift({ yue: question.yue, zh: question.zh, scene: "听音猜乡音", time: new Date().toISOString() });
+        try { localStorage.setItem("meyeh-learning-history", JSON.stringify(items.slice(0, 50))); } catch { /* 当前页仍可查看 */ }
+        renderLearningHistory();
+    }
+    for (const button of document.querySelectorAll("[data-history-tab]")) {
+        button.addEventListener("click", () => {
+            const learning = button.dataset.historyTab === "learning";
+            document.getElementById("learning-history-panel").hidden = !learning;
+            document.getElementById("translation-history-panel").hidden = learning;
+            for (const tab of document.querySelectorAll("[data-history-tab]")) {
+                const active = tab === button;
+                tab.classList.toggle("active", active);
+                tab.setAttribute("aria-selected", String(active));
+            }
+        });
+    }
+    for (const button of document.querySelectorAll("[data-learning-target]")) {
+        button.addEventListener("click", () => {
+            document.getElementById(button.dataset.learningTarget).scrollIntoView({ behavior: "smooth", block: "start" });
+        });
+    }
+    renderLearningHistory();
+    for (const button of document.querySelectorAll("#quiz-options button")) {
+        button.addEventListener("click", () => {
+            const status = document.getElementById("quiz-status");
+            if (button.dataset.correct !== "true") {
+                button.classList.add("wrong");
+                status.textContent = "再想一想，可以重播题目。";
+                return;
+            }
+            button.classList.add("correct");
+            const study = readStudy();
+            const today = localDateKey(new Date());
+            if (study.last === today) {
+                status.textContent = "回答正确！今天已经打卡，不重复累计。";
+            } else {
+                const yesterday = new Date(); yesterday.setDate(yesterday.getDate() - 1);
+                study.streak = study.last === localDateKey(yesterday) ? (Number(study.streak) || 0) + 1 : 1;
+                study.last = today;
+                try { localStorage.setItem("meyeh-study", JSON.stringify(study)); } catch { /* 当前页仍显示 */ }
+                status.textContent = "回答正确，乡音打卡成功！";
+            }
+            recordLearning();
+            renderStudy();
+        });
+    }
+    renderStudy();
+
+    // 动态听音题库：首题来自当天每日一句，本轮后续题目不重复
+    const quizQuestions = [
+        { yue: daily[0], zh: daily[1], options: [daily[1], "请问多少钱？", "我要回家了"], explanation: `每日一句：${daily[3]}` },
+        { yue: "呢個幾多錢？", zh: "这个多少钱？", options: ["今天下雨了吗？", "这个多少钱？", "我要回家了"], explanation: "幾多錢用于询问价格，呢個是这个。" },
+        { yue: "唔該，去長壽路點行呀？", zh: "请问长寿路怎么走？", options: ["请问长寿路怎么走？", "长寿路有什么买？", "我想去长寿路吃饭"], explanation: "點行是怎么走，唔該表示礼貌地请问。" },
+        { yue: "我唔舒服，想睇醫生。", zh: "我不舒服，想看医生。", options: ["我很舒服", "我不舒服，想看医生", "我想陪医生吃饭"], explanation: "唔舒服是不舒服，睇醫生是看医生。" },
+        { yue: "請問幾錢？", zh: "请问多少钱？", options: ["请问现在几点？", "请问多少钱？", "请问在哪里？"], explanation: "幾錢是多少钱，是购物时的简短问法。" },
+        { yue: "唔該，借歪。", zh: "麻烦让一让。", options: ["麻烦让一让", "麻烦借给我", "谢谢你等我"], explanation: "借歪是请别人让路，常用于人多或狭窄的地方。" },
+        { yue: "得閒一齊飲茶。", zh: "有空一起喝茶。", options: ["现在一起上班", "有空一起喝茶", "明天一起看病"], explanation: "得閒是有空，一齊是一起，飲茶也可指广府早茶。" },
+        { yue: "今日落雨，記得帶遮。", zh: "今天下雨，记得带伞。", options: ["今天出太阳，记得戴帽", "今天下雨，记得带伞", "今天刮风，记得关门"], explanation: "落雨是下雨，遮是雨伞，帶遮就是带伞。" },
+        { yue: "唔該晒，你幫咗我好多。", zh: "非常感谢，你帮了我很多。", options: ["非常感谢，你帮了我很多", "对不起，我帮不了你", "再见，我要走了"], explanation: "唔該晒用于郑重道谢，幫咗是帮助了。" },
+    ];
+    const quizPlay = document.getElementById("quiz-play");
+    const quizOptions = document.getElementById("quiz-options");
+    const quizStatus = document.getElementById("quiz-status");
+    const quizExplanation = document.getElementById("quiz-explanation");
+    let currentQuizIndex = 0, quizNumber = 1, quizQueue = [];
+    function fillQuizQueue() {
+        quizQueue = quizQuestions.map((_, index) => index).filter(index => index !== currentQuizIndex);
+        for (let i = quizQueue.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [quizQueue[i], quizQueue[j]] = [quizQueue[j], quizQueue[i]];
+        }
+    }
+    function completeStudy(question) {
+        const study = readStudy(), today = localDateKey(new Date());
+        if (study.last === today) {
+            quizStatus.textContent = "回答正确！今天已经打卡，不重复累计。";
+        } else {
+            const yesterday = new Date(); yesterday.setDate(yesterday.getDate() - 1);
+            study.streak = study.last === localDateKey(yesterday) ? (Number(study.streak) || 0) + 1 : 1;
+            study.last = today;
+            try { localStorage.setItem("meyeh-study", JSON.stringify(study)); } catch { /* 当前页仍显示 */ }
+            quizStatus.textContent = "回答正确，乡音打卡成功！";
+        }
+        recordLearning(question);
+        renderStudy();
+    }
+    function renderQuiz() {
+        const question = quizQuestions[currentQuizIndex];
+        quizPlay.dataset.text = question.yue;
+        quizPlay.setAttribute("aria-label", `播放粤语题目：${question.yue}`);
+        quizOptions.replaceChildren();
+        quizExplanation.textContent = "";
+        quizStatus.textContent = `第 ${quizNumber} 题：先听粤语，再选普通话意思。`;
+        question.options.forEach(option => {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.textContent = option;
+            button.dataset.correct = String(option.replace(/[。！？!?]+$/g, "") === question.zh.replace(/[。！？!?]+$/g, ""));
+            button.addEventListener("click", () => {
+                if (button.dataset.correct !== "true") {
+                    button.classList.add("wrong");
+                    quizStatus.textContent = "再想一想，可以重播题目后重选。";
+                    return;
+                }
+                button.classList.add("correct");
+                for (const item of quizOptions.querySelectorAll("button")) item.disabled = true;
+                quizExplanation.textContent = `答案解释：${question.explanation}`;
+                completeStudy(question);
+            });
+            quizOptions.append(button);
+        });
+    }
+    quizPlay.addEventListener("click", () => speakText(quizQuestions[currentQuizIndex].yue, "yue", quizPlay, quizStatus));
+    document.getElementById("quiz-continue").addEventListener("click", () => {
+        if (!quizQueue.length) fillQuizQueue();
+        currentQuizIndex = quizQueue.shift();
+        quizNumber += 1;
+        renderQuiz();
+    });
+    fillQuizQueue();
+    renderQuiz();
+
+    // 广府文化卡片：返回列表后恢复浏览位置
+    const cultureItems = {
+        tea: { title: "广府早茶", intro: "早茶不只是喝茶，也是一家人边吃点心边聊天的生活方式。常见点心有虾饺、烧卖和叉烧包。", yue: "得閒一齊去飲茶。", zh: "有空一起喝早茶。" },
+        polite: { title: "粤语礼貌用语", intro: "唔該可以表示请、麻烦或道谢；唔該晒语气更重，常用于感谢别人提供了帮助。", yue: "唔該晒你幫手。", zh: "非常感谢你帮忙。" },
+        opera: { title: "粤剧", intro: "粤剧是广府重要戏曲艺术，唱念做打配合音乐、服饰和舞台身段，常见经典剧目有《帝女花》。", yue: "粵劇嘅唱腔好好聽。", zh: "粤剧的唱腔很好听。" },
+        arcade: { title: "骑楼", intro: "骑楼底层向街退让形成长廊，可以遮阳避雨，在广州、佛山等地的旧街区很常见。", yue: "落雨都行得騎樓底。", zh: "下雨也可以走骑楼廊下。" },
+    };
+    let cultureScrollY = 0;
+    for (const button of document.querySelectorAll("[data-culture]")) {
+        button.addEventListener("click", () => {
+            const item = cultureItems[button.dataset.culture];
+            cultureScrollY = window.scrollY;
+            document.getElementById("culture-title").textContent = item.title;
+            document.getElementById("culture-intro").textContent = item.intro;
+            document.getElementById("culture-yue").textContent = item.yue;
+            document.getElementById("culture-zh").textContent = `普通话：${item.zh}`;
+            document.getElementById("culture-play").onclick = event => speakText(item.yue, "yue", event.currentTarget);
+            document.getElementById("culture-list").hidden = true;
+            document.getElementById("culture-detail").hidden = false;
+        });
+    }
+    document.getElementById("culture-back").addEventListener("click", () => {
+        document.getElementById("culture-detail").hidden = true;
+        document.getElementById("culture-list").hidden = false;
+        window.scrollTo(0, cultureScrollY);
+    });
+
+    // 粤语社交翻译官
+    document.getElementById("social-submit").addEventListener("click", async () => {
+        const input = document.getElementById("social-input");
+        const text = input.value.trim();
+        const button = document.getElementById("social-submit");
+        const status = document.getElementById("social-status");
+        if (!text) { status.textContent = "请先输入一句普通话。"; return; }
+        button.disabled = true;
+        status.textContent = "正在生成两种粤语表达…";
+        try {
+            const data = await post("/api/social", {
+                headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }),
+            });
+            for (const kind of ["friend", "polite"]) {
+                document.getElementById(`social-${kind}-yue`).textContent = data[kind].yue;
+                document.getElementById(`social-${kind}-jyutping`).textContent = data[kind].jyutping;
+                document.getElementById(`social-${kind}-play`).dataset.text = data[kind].yue;
+            }
+            document.getElementById("social-result").hidden = false;
+            status.textContent = "已生成，可分别播放。";
+        } catch (error) {
+            status.textContent = `生成失败：${error.message}。输入内容已保留。`;
+        } finally { button.disabled = false; }
+    });
+
+    // 六段本地音频与离线缓存
+    for (const button of document.querySelectorAll(".local-voice")) {
+        button.addEventListener("click", () => playUrl(button.dataset.audio, button));
+    }
+    document.addEventListener("click", (event) => {
+        if (event.target.closest(".voice-button")) dualAudio.pause();
+    }, true);
+    const offlineStatus = document.getElementById("offline-status");
+    if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.register("/sw.js").then(() => navigator.serviceWorker.ready).then(() => {
+            offlineStatus.textContent = "页面和六段常用语音频已可离线使用。";
+        }).catch(() => {
+            offlineStatus.textContent = "离线缓存未能启用；联网时仍可播放。手机离线功能需要 HTTPS。";
+        });
+    } else {
+        offlineStatus.textContent = "当前浏览器不支持离线缓存，联网时仍可播放。";
+    }
+
+    // 面对面分屏与手动重播
+    let latestTranslation = null;
+    function updateLatest(cantonese) {
+        const original = (cantonese ? recognizedText : recognizedTextMandarin).textContent;
+        const translated = (cantonese ? translatedText : translatedTextMandarin).textContent;
+        const audio = cantonese ? resultAudio : resultAudioMandarin;
+        if (!original || !translated || translated.startsWith("等待") || !audio.getAttribute("src")) return;
+        latestTranslation = { original, translated, audio: audio.getAttribute("src"), cantonese };
+        (cantonese ? document.getElementById("replay-cantonese") : document.getElementById("replay-mandarin")).disabled = false;
+    }
+    for (const [node, cantonese] of [[resultAudio,true],[resultAudioMandarin,false]]) {
+        new MutationObserver(() => updateLatest(cantonese)).observe(node, { attributes: true, attributeFilter: ["src"] });
+    }
+    document.getElementById("replay-cantonese").addEventListener("click", () => playUrl(resultAudio.src, document.getElementById("replay-cantonese"), audioStatus));
+    document.getElementById("replay-mandarin").addEventListener("click", () => playUrl(resultAudioMandarin.src, document.getElementById("replay-mandarin"), audioStatusMandarin));
+    const splitOverlay = document.getElementById("split-overlay");
+    document.getElementById("split-open").addEventListener("click", () => {
+        if (latestTranslation) {
+            document.getElementById("split-top-text").textContent = latestTranslation.translated;
+            document.getElementById("split-bottom-text").textContent = latestTranslation.original;
+        }
+        splitOverlay.hidden = false;
+        document.body.classList.add("big-card-open");
+    });
+    document.getElementById("split-close").addEventListener("click", () => {
+        splitOverlay.hidden = true;
+        document.body.classList.remove("big-card-open");
+        dualAudio.pause();
+    });
+    document.getElementById("split-top-replay").addEventListener("click", (event) => {
+        if (latestTranslation) playUrl(latestTranslation.audio, event.currentTarget);
+    });
+    document.getElementById("split-bottom-replay").addEventListener("click", (event) => {
+        if (latestTranslation) speakText(latestTranslation.original, latestTranslation.cantonese ? "yue" : "zh", event.currentTarget);
+    });
+
+    // 按住说话，松开提交；录音/权限/取消/后台均恢复按钮并释放麦克风
+    const recordingFormats = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"];
+    function recordingExtension(type) {
+        const value = String(type || "").toLowerCase();
+        if (value.includes("mp4") || value.includes("aac")) return "m4a";
+        if (value.includes("ogg") || value.includes("opus")) return "ogg";
+        if (value.includes("wav")) return "wav";
+        return "webm";
+    }
+    function microphoneMessage(error) {
+        if (["NotAllowedError","PermissionDeniedError","SecurityError"].includes(error?.name)) return "麦克风权限被拒绝，请在浏览器设置中允许后重试";
+        if (["NotFoundError","DevicesNotFoundError"].includes(error?.name)) return "没有找到可用的麦克风";
+        if (["NotReadableError","TrackStartError"].includes(error?.name)) return "麦克风被其他程序占用，请关闭后重试";
+        return "无法启动麦克风，请检查浏览器设置";
+    }
+    function setupRecorder({ button, status, cantonese, idleLabel }) {
+        let state = "idle", stream = null, recorder = null, chunks = [], timer = 0;
+        let startedAt = 0, pressed = false, requesting = false, interrupted = false, cancelled = false;
+        const direction = cantonese ? { source:"yue", target:"zh", original:recognizedText, translated:translatedText, audio:resultAudio, big:showBigCantonese, replay:document.getElementById("replay-cantonese"), memo:"cantonese", label:"粤语 → 普通话" }
+            : { source:"zh", target:"yue", original:recognizedTextMandarin, translated:translatedTextMandarin, audio:resultAudioMandarin, big:showBigMandarin, replay:document.getElementById("replay-mandarin"), memo:"mandarin", label:"普通话 → 粤语" };
+        function setStatus(message, error = false) { status.textContent = message; status.classList.toggle("record-error", error); }
+        function ready() {
+            state = "idle"; pressed = false; button.disabled = false;
+            button.classList.remove("is-recording","is-busy");
+            button.setAttribute("aria-pressed","false");
+            button.textContent = idleLabel || (cantonese ? "按住说粤语" : "按住说普通话");
+        }
+        function stopTracks() { if (stream) { for (const track of stream.getTracks()) track.stop(); stream = null; } }
+        function stopTimer() { clearInterval(timer); timer = 0; }
+        function tick() {
+            const seconds = Math.floor((Date.now()-startedAt)/1000);
+            setStatus(`正在录音，松开转换 · ${String(Math.floor(seconds/60)).padStart(2,"0")}:${String(seconds%60).padStart(2,"0")}`);
+        }
+        async function start() {
+            if (pressed || state !== "idle") return;
+            pressed = true;
+            if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+                pressed = false; setStatus("当前浏览器不支持录音，请使用备用上传入口", true); return;
+            }
+            button.classList.add("is-busy"); setStatus("正在请求麦克风权限…"); requesting = true;
+            let granted;
+            try { granted = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+            catch (error) { requesting = false; ready(); setStatus(microphoneMessage(error), true); return; }
+            requesting = false;
+            if (!pressed || state !== "idle") {
+                for (const track of granted.getTracks()) track.stop();
+                ready(); setStatus(interrupted ? "页面切到后台，录音已取消，请重新按住" : "已松开，请重新按住按钮说话"); interrupted = false; return;
+            }
+            stream = granted;
+            try {
+                const mime = recordingFormats.find((type) => MediaRecorder.isTypeSupported(type));
+                recorder = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+                chunks = []; cancelled = false;
+                recorder.addEventListener("dataavailable", (event) => { if (event.data?.size) chunks.push(event.data); });
+                recorder.addEventListener("start", () => {
+                    startedAt = Date.now(); state = "recording"; button.disabled = false;
+                    button.classList.add("is-recording"); button.classList.remove("is-busy");
+                    button.setAttribute("aria-pressed","true"); button.textContent = "正在录音，松开转换";
+                    tick(); timer = setInterval(tick, 250);
+                });
+                recorder.addEventListener("stop", finish, { once:true });
+                recorder.start();
+            } catch { stopTracks(); ready(); setStatus("无法开始录音，请重试", true); }
+        }
+        async function finish() {
+            stopTimer(); stopTracks();
+            const type = recorder?.mimeType || chunks[0]?.type || "audio/webm";
+            const blob = new Blob(chunks, { type });
+            const duration = startedAt ? Date.now()-startedAt : 0;
+            chunks = []; recorder = null; startedAt = 0;
+            const wasCancelled = cancelled; cancelled = false;
+            if (wasCancelled) { ready(); setStatus("录音已取消，请重新按住按钮"); return; }
+            if (duration < 600 || !blob.size) { ready(); setStatus("录音太短，请按住多说几句再松开", true); return; }
+            const file = new File([blob], `recording-${Date.now()}.${recordingExtension(blob.type)}`, { type: blob.type });
+            state = "converting"; button.disabled = true; button.classList.remove("is-recording"); button.classList.add("is-busy"); button.textContent = "正在转换…";
+            setStatus("正在转换，请稍候…");
+            const form = new FormData(); form.append("audio", file); form.append("source_lang", direction.source); form.append("target_lang", direction.target);
+            try {
+                const data = await post("/api/pipeline", { body: form });
+                direction.original.textContent = data.asr_text;
+                direction.translated.textContent = data.translated_text;
+                direction.audio.src = data.audio_url;
+                direction.big.disabled = false; direction.replay.disabled = false;
+                remember(direction.label, data.translated_text, data.asr_text, data.audio_url);
+                prepareMemo(direction.memo, data.asr_text);
+                updateLatest(cantonese);
+                setStatus("转换完成"); safeElementPlay(direction.audio, status);
+            } catch (error) { setStatus(error.message || "转换失败，请重试", true); }
+            finally { ready(); }
+        }
+        function release() { if (!pressed) return; pressed = false; if (state === "recording" && recorder?.state !== "inactive") recorder.stop(); }
+        function cancel(message = "录音已取消，请重新按住按钮") {
+            if (state === "converting") return;
+            pressed = false;
+            if (state === "recording" && recorder?.state !== "inactive") { cancelled = true; recorder.stop(); }
+            else { interrupted = requesting; ready(); if (message) setStatus(message); }
+        }
+        button.addEventListener("pointerdown", (event) => {
+            if (event.pointerType === "mouse" && event.button !== 0) return;
+            event.preventDefault();
+            try { button.setPointerCapture(event.pointerId); } catch { /* 某些浏览器不支持 */ }
+            start();
+        });
+        button.addEventListener("pointerup", (event) => { event.preventDefault(); release(); });
+        button.addEventListener("pointercancel", (event) => { event.preventDefault(); cancel(); });
+        button.addEventListener("contextmenu", (event) => event.preventDefault());
+        button.addEventListener("keydown", (event) => { if (event.code === "Space") { event.preventDefault(); if (!event.repeat) start(); } });
+        button.addEventListener("keyup", (event) => { if (event.code === "Space") { event.preventDefault(); release(); } });
+        document.addEventListener("visibilitychange", () => {
+            if (!document.hidden) return;
+            if (state === "recording") cancel("页面切到后台，录音已取消，请重新按住");
+            else if (requesting) { interrupted = true; pressed = false; }
+        });
+    }
+    setupRecorder({ button:document.getElementById("record-cantonese"), status:document.getElementById("record-status-cantonese"), cantonese:true });
+    setupRecorder({ button:document.getElementById("record-mandarin"), status:document.getElementById("record-status-mandarin"), cantonese:false });
+    setupRecorder({ button:document.getElementById("elder-record"), status:document.getElementById("elder-record-status"), cantonese:true, idleLabel:"按住说话" });
 
 });
 function renderMemoItems(container, items) {

@@ -19,6 +19,7 @@ from flask import Flask, jsonify, render_template, request, send_from_directory,
 from werkzeug.exceptions import NotFound, RequestEntityTooLarge
 
 from services.asr import transcribe
+from services.content import explain_notice, recognize_notice, social_translate
 from services.llm import translate
 from services.memo import extract_memo
 from services.tts import synthesize
@@ -198,6 +199,84 @@ def api_audio(filename):
         return jsonify({"ok": False, "error": "音频文件不存在"}), 404
 
 
+@app.post("/api/tts")
+def api_tts():
+    """把任意普通话或粤语文本合成为语音。"""
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return _failure("请求体必须是 JSON 对象", "input", 400)
+    text = data.get("text")
+    language = _canonical_lang(data.get("language"))
+    if not isinstance(text, str) or not text.strip():
+        return _failure("text 必须是非空字符串", "input", 400)
+    if len(text) > MAX_TTS_TEXT_LENGTH:
+        return _failure(f"text 不能超过 {MAX_TTS_TEXT_LENGTH} 字符", "input", 400)
+    if language is None:
+        return _failure("language 仅支持 yue 或 zh", "input", 400)
+    result = synthesize(text.strip(), language)
+    if not result.get("ok"):
+        return _failure(result.get("error") or "语音合成失败", "tts", 502)
+    audio_file = _tts_audio_file(result.get("audio_path"))
+    if audio_file is None:
+        return _failure("语音合成结果无效或音频文件不可用", "tts", 502)
+    return jsonify({"ok": True, "audio_url": url_for("api_audio", filename=audio_file.name)})
+
+
+@app.post("/api/ocr")
+def api_ocr():
+    image = request.files.get("image")
+    if image is None or not image.filename:
+        return _failure("缺少图片文件，字段名应为 image", "input", 400)
+    try:
+        data = image.read()
+        if not data:
+            return _failure("上传的图片为空", "input", 400)
+        return jsonify(recognize_notice(data, image.mimetype))
+    except RuntimeError as exc:
+        return _failure(str(exc), "ocr", 502)
+    except Exception:
+        return _failure("图片识别服务内部错误，请稍后重试", "internal", 500)
+
+
+@app.post("/api/notice")
+def api_notice():
+    data = request.get_json(silent=True)
+    text = data.get("text") if isinstance(data, dict) else None
+    if not isinstance(text, str) or not text.strip():
+        return _failure("text 必须是非空字符串", "input", 400)
+    if len(text) > 4000:
+        return _failure("text 不能超过 4000 字符", "input", 400)
+    try:
+        return jsonify(explain_notice(text.strip()))
+    except RuntimeError as exc:
+        return _failure(str(exc), "notice", 502)
+    except Exception:
+        return _failure("通知讲解服务内部错误，请稍后重试", "internal", 500)
+
+
+@app.post("/api/social")
+def api_social():
+    data = request.get_json(silent=True)
+    text = data.get("text") if isinstance(data, dict) else None
+    if not isinstance(text, str) or not text.strip():
+        return _failure("text 必须是非空字符串", "input", 400)
+    if len(text) > 300:
+        return _failure("text 不能超过 300 字符", "input", 400)
+    try:
+        return jsonify(social_translate(text.strip()))
+    except RuntimeError as exc:
+        return _failure(str(exc), "social", 502)
+    except Exception:
+        return _failure("社交翻译服务内部错误，请稍后重试", "internal", 500)
+
+
+@app.get("/sw.js")
+def service_worker():
+    response = send_from_directory(Path(app.static_folder), "sw.js")
+    response.headers["Service-Worker-Allowed"] = "/"
+    return response
+
+
 @app.post("/api/pipeline")
 def api_pipeline():
     """上传音频 → 语音识别 → 文本转换 → 语音合成。
@@ -274,4 +353,4 @@ def api_pipeline():
 
 
 if __name__ == "__main__":
-    app.run(host="127.0.0.1", port=5000, debug=False)
+    app.run(host="0.0.0.0", port=5000, debug=False)
