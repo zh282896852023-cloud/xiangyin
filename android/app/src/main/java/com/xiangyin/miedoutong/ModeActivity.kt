@@ -47,8 +47,10 @@ abstract class ModeActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(getColor(R.color.app_background))
         }
-        // 新首页和纸张风场景页已经带有模式按钮，不再重复添加旧模式栏。
-        if (content.findViewById<View>(R.id.mode_switch) == null) {
+        // 新首页、纸张风场景页和「我的」页已经带有模式按钮，不再重复添加旧模式栏。
+        if (content.findViewById<View>(R.id.mode_switch) == null &&
+            content.findViewById<View>(R.id.profile_mode_switch) == null
+        ) {
             wrapper.addView(buildModeBar())
         }
         wrapper.addView(
@@ -146,17 +148,19 @@ abstract class ModeActivity : Activity() {
 
     private fun refreshModeBar() {
         val civic = Prefs.mode(this) == "civic"
-        val normal = if (Prefs.highContrast(this)) Color.BLACK else getColor(R.color.app_primary)
+        val palette = Theme.palette(this)
+        val normal = if (palette.highContrast) Color.BLACK else palette.muted
         civicButton?.apply {
-            setBackgroundResource(if (civic) R.drawable.bg_mode_selected else 0)
+            background = if (civic) Theme.rect(this@ModeActivity, palette.accent, 18) else null
             setTextColor(if (civic) Color.WHITE else normal)
             contentDescription = modeDescription("粤伴生活", civic)
         }
         learnButton?.apply {
-            setBackgroundResource(if (civic) 0 else R.drawable.bg_mode_selected)
+            background = if (civic) null else Theme.rect(this@ModeActivity, palette.accent, 18)
             setTextColor(if (civic) normal else Color.WHITE)
             contentDescription = modeDescription("粤学模式", !civic)
         }
+        confirmationStatus?.setTextColor(palette.accent)
     }
 
     private fun modeDescription(label: String, selected: Boolean): String {
@@ -212,6 +216,11 @@ abstract class ModeActivity : Activity() {
     }
 
     protected fun isPendingAction(view: View): Boolean = pendingAction?.view === view
+
+    /** 明确播放一句业务提示（例如切换成功后的状态播报），并先停掉上一句。 */
+    protected fun playPrompt(audio: Int, label: String, onUnavailable: (() -> Unit)? = null) {
+        PromptAudio.play(this, audio, label) { onUnavailable?.invoke() }
+    }
 
     /** 开始录音前调用，确保手机不会把按钮提示音录进去。 */
     protected fun stopPromptAudio() {

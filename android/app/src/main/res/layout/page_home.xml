@@ -83,6 +83,7 @@
             android:textSize="22sp" />
 
         <LinearLayout
+            android:id="@+id/translation_section"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="22dp"

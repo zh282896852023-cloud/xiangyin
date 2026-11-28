@@ -1,6 +1,7 @@
 package com.xiangyin.miedoutong
 
 import android.app.Activity
+import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Build
 import android.util.TypedValue
@@ -47,9 +48,14 @@ object PageChrome {
     }
 
     private fun styleTab(activity: Activity, tab: TextView, selected: Boolean) {
-        tab.background = if (selected) activity.getDrawable(R.drawable.bg_paper_pill_selected) else null
+        val palette = Theme.palette(activity)
+        tab.background = if (selected) Theme.rect(activity, palette.accent, 8) else null
         tab.setTextColor(
-            activity.getColor(if (selected) R.color.paper_white else R.color.paper_text)
+            when {
+                selected -> Color.WHITE
+                palette.highContrast -> Color.BLACK
+                else -> activity.getColor(R.color.paper_text)
+            }
         )
         tab.typeface = if (selected) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
         tab.isSelected = selected

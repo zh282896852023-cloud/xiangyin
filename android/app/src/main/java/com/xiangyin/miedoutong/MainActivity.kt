@@ -22,6 +22,7 @@ import android.util.Log
 import android.util.TypedValue
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import android.widget.Button
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -209,12 +210,19 @@ class MainActivity : ModeActivity() {
         switchContrast.contentDescription = "高对比度。粤伴生活需两次点击，粤学模式点一次"
         switchContrast.setOnClickListener {
             val checked = switchContrast.isChecked
-            if (confirmAction(switchContrast, "高对比度", R.raw.prompt_contrast)) {
+            val willOpen = checked
+            val prompt = if (willOpen) R.raw.prompt_contrast_turn_on else R.raw.prompt_contrast_turn_off
+            val label = if (willOpen) "开启高对比度" else "关闭高对比度"
+            if (confirmAction(switchContrast, label, prompt)) {
                 Prefs.setHighContrast(this, checked)
                 applyTheme()
                 refreshProfilePreview()
                 renderPhrases()
                 renderHistory()
+                playPrompt(
+                    if (checked) R.raw.prompt_contrast_opened else R.raw.prompt_contrast_closed,
+                    if (checked) "已开启高对比度" else "已关闭高对比度",
+                )
             } else {
                 switchContrast.isChecked = Prefs.highContrast(this)
             }
@@ -423,6 +431,12 @@ class MainActivity : ModeActivity() {
         profileModeCivic.text = disp("粤伴生活")
         profileModeLearn.text = disp("粤学模式")
         profileModeSwitch.background = Theme.rectStroke(this, palette.illustrationLight, palette.border, 1, 12)
+
+        findViewById<View>(R.id.btn_help).visibility = if (civic) View.VISIBLE else View.GONE
+        val translationSection = findViewById<View>(R.id.translation_section)
+        val translationParams = translationSection.layoutParams as ViewGroup.MarginLayoutParams
+        translationParams.topMargin = if (civic) dp(22) else dp(10)
+        translationSection.layoutParams = translationParams
 
         sectionCivic.visibility = if (civic) View.VISIBLE else View.GONE
         sectionLearn.visibility = if (civic) View.GONE else View.VISIBLE
@@ -1274,8 +1288,8 @@ class MainActivity : ModeActivity() {
         switchJyutping.isChecked = Prefs.showJyutping(this)
         bindingSettings = false
 
-        bindAction(tabDisplay, "显示与朗读", R.raw.prompt_nav_profile) { selectProfileTab(0) }
-        bindAction(tabRecord, "录音与翻译", R.raw.prompt_nav_profile) { selectProfileTab(1) }
+        bindAction(tabDisplay, "显示与朗读", R.raw.prompt_setting_display) { selectProfileTab(0) }
+        bindAction(tabRecord, "录音与翻译", R.raw.prompt_setting_record) { selectProfileTab(1) }
 
         val fontOptions = listOf(
             Triple(R.id.opt_font_small, 0.9f, "小字号"),
