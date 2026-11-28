@@ -420,16 +420,16 @@ class MainActivity : ModeActivity() {
 
     private fun bindSceneCards() {
         sceneTitles.clear()
-        bindSceneCard(R.id.card_notice, "拍照听通知", R.drawable.scene_notice) {
+        bindSceneCard(R.id.card_notice, "拍照听通知", R.drawable.ic_life_notice_camera) {
             startActivity(Intent(this, NoticeActivity::class.java))
         }
-        bindSceneCard(R.id.card_hospital, "医院沟通", R.drawable.scene_hospital) {
+        bindSceneCard(R.id.card_hospital, "医院沟通", R.drawable.ic_life_hospital) {
             openLifeScene(LifeSceneActivity.SCENE_HOSPITAL)
         }
-        bindSceneCard(R.id.card_market, "买菜购物", R.drawable.scene_market) {
+        bindSceneCard(R.id.card_market, "买菜购物", R.drawable.ic_life_shopping_basket) {
             openLifeScene(LifeSceneActivity.SCENE_SHOPPING)
         }
-        bindSceneCard(R.id.card_bus, "出行问路", R.drawable.scene_bus) {
+        bindSceneCard(R.id.card_bus, "出行问路", R.drawable.ic_life_transit) {
             openLifeScene(LifeSceneActivity.SCENE_TRAVEL)
         }
     }
@@ -449,7 +449,11 @@ class MainActivity : ModeActivity() {
         sceneTitles.add(titleView)
         card.findViewById<ImageView>(R.id.iv_scene).apply {
             setImageResource(imageId)
-            contentDescription = title
+            // 图标仅作装饰，整张卡片由场景名称统一朗读一次。
+            contentDescription = null
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            imageTintList = null
+            setColorFilter(null)
         }
         val prompt = when (title) {
             "拍照听通知" -> R.raw.prompt_scene_notice
