@@ -6,14 +6,14 @@
     <meta name="theme-color" content="#225a4c">
     <title>咩都通</title>
     <script>try { document.documentElement.dataset.mode = localStorage.getItem("meyeh-mode") === "learning" ? "learning" : "companion"; } catch (e) { document.documentElement.dataset.mode = "companion"; }</script>
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=15">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=16">
     <link rel="manifest" href="{{ url_for('static', filename='manifest.webmanifest') }}">
-    <script src="{{ url_for('static', filename='app.js') }}?v=15" defer></script>
+    <script src="{{ url_for('static', filename='app.js') }}?v=16" defer></script>
 </head>
 <body>
     <header class="header">
         <div class="logo">
-            <span class="logo-icon" aria-hidden="true"><i></i><i></i><i></i></span>
+            <img class="logo-icon" src="{{ url_for('static', filename='images/logo-mark.png') }}" alt="" aria-hidden="true">
             <div><h2>咩都通</h2><span>粤语生活与学习助手</span></div>
         </div>
         <nav class="app-nav" aria-label="主导航">
@@ -230,7 +230,7 @@
                             <p class="field-label light">普通话</p>
                             <p class="help-zh" id="help-zh-inline"></p>
                             <div class="phrase-actions">
-                                <button type="button" class="help-play" id="help-play-inline">听粤语</button>
+                                <button type="button" class="help-play" id="help-play-inline">听普通话</button>
                                 <button type="button" class="help-big" id="help-big-inline">放大给对方看</button>
                             </div>
                             <span class="help-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>

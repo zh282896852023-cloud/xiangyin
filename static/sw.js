@@ -1,4 +1,4 @@
-const CACHE = "meyeh-dual-v15";
+const CACHE = "meyeh-dual-v16";
 const ASSETS = [
   "/", "/static/style.css", "/static/app.js", "/static/manifest.webmanifest",
   "/static/images/guangfu-bg.png",

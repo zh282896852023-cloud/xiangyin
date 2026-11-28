@@ -966,108 +966,12 @@ prepareMemo("mandarin", data.asr_text);
         try { localStorage.setItem("meyeh-high-contrast", highContrast.checked ? "1" : "0"); } catch { /* 本页仍生效 */ }
     });
 
-    // 粤伴生活：第一次提示，第二次确认；捕获阶段阻止原功能先执行
-    let companionPendingButton = null;
-    let companionHintGeneration = 0;
-    const confirmHint = document.createElement("p");
-    confirmHint.id = "confirm-hint";
-    confirmHint.setAttribute("role", "status");
-    confirmHint.hidden = true;
-    document.body.append(confirmHint);
-    function currentMode() {
-        return document.getElementById("view-chat").dataset.currentMode || "companion";
-    }
-    function companionHintText(button) {
-        if (button.dataset.companionHint) return button.dataset.companionHint;
-        if (button.dataset.mode === "learning") return "切换到粤学模式";
-        if (button.dataset.mode === "companion") return "切换到粤伴生活";
-        if (button.classList.contains("hold-button")) return "按住说话，松开转换";
-        const label = button.getAttribute("aria-label") || button.textContent.trim().replace(/\s+/g, " ");
-        return label || "这个按钮";
-    }
-    function resetCompanionConfirmation() {
-        companionHintGeneration += 1;
-        if (companionPendingButton) companionPendingButton.classList.remove("awaiting-confirm");
-        companionPendingButton = null;
-        confirmHint.hidden = true;
-        stopDualPlayback();
-    }
-    async function playCompanionHint(text, generation) {
-        try {
-            const key = `yue|${text}`;
-            let url = dualCache.get(key);
-            if (!url) {
-                const data = await post("/api/tts", {
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ text, language: "yue" }),
-                });
-                url = data.audio_url;
-                dualCache.set(key, url);
-            }
-            if (generation !== companionHintGeneration) return;
-            await playUrl(url);
-        } catch (error) {
-            if (generation === companionHintGeneration) {
-                confirmHint.textContent = `提示音播放失败：${error.message}。再点一次仍可确认。`;
-                confirmHint.hidden = false;
-            }
-        }
-    }
-    function armCompanionButton(button) {
-        resetCompanionConfirmation();
-        companionPendingButton = button;
-        button.classList.add("awaiting-confirm");
-        const hint = companionHintText(button);
-        confirmHint.textContent = `再点一次确认：${hint}`;
-        confirmHint.hidden = false;
-        const generation = ++companionHintGeneration;
-        playCompanionHint(hint, generation);
-    }
-    document.addEventListener("click", (event) => {
-        if (currentMode() !== "companion") return;
-        const button = event.target.closest("button, a[href]");
-        if (!button || button.disabled || button.classList.contains("hold-button")) return;
-        if (companionPendingButton === button) {
-            resetCompanionConfirmation();
-            return;
-        }
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        armCompanionButton(button);
-    }, true);
-    document.addEventListener("pointerdown", (event) => {
-        if (currentMode() !== "companion") return;
-        const button = event.target.closest(".hold-button");
-        if (!button || button.disabled) return;
-        if (companionPendingButton === button) {
-            resetCompanionConfirmation();
-            return;
-        }
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        armCompanionButton(button);
-    }, true);
-    document.addEventListener("keydown", (event) => {
-        if (event.key === "Escape" && companionPendingButton) resetCompanionConfirmation();
-        if (![" ","Enter"].includes(event.key) || currentMode() !== "companion") return;
-        const button = event.target.closest?.(".hold-button");
-        if (!button || button.disabled) return;
-        if (companionPendingButton === button) {
-            resetCompanionConfirmation();
-            return;
-        }
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        armCompanionButton(button);
-    }, true);
-    window.addEventListener("pagehide", resetCompanionConfirmation);
-
     // 模式切换：默认长者模式，刷新后恢复上次选择
     const modeTitle = document.getElementById("mode-title");
     const modeSubtitle = document.getElementById("mode-subtitle");
     function applyMode(mode, save = true) {
         if (save) closeFeature();
-        resetCompanionConfirmation();
+        stopDualPlayback();
         const learning = mode === "learning";
         document.getElementById("companion-home").hidden = learning;
         document.getElementById("learning-home").hidden = !learning;
@@ -1135,7 +1039,7 @@ prepareMemo("mandarin", data.asr_text);
     }
     renderHelpCard(helpData[0]);
     document.getElementById("help-play-inline").addEventListener("click", (event) => {
-        speakText(helpCurrent.yue, "yue", event.currentTarget);
+        speakText(helpCurrent.zh, "zh", event.currentTarget);
     });
     document.getElementById("help-big-inline").addEventListener("click", () => {
         openBigCard([
@@ -1528,7 +1432,7 @@ prepareMemo("mandarin", data.asr_text);
     function renderFeatureRoute() {
         const key = new URL(location.href).searchParams.get("feature");
         const entry = features.get(key);
-        resetCompanionConfirmation();
+        stopDualPlayback();
         if (!entry) {
             closeFeature();
             return;

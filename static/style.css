@@ -43,26 +43,11 @@ button {
 }
 
 .logo-icon {
-    flex: 0 0 54px;
+    flex: 0 0 auto;
     height: 54px;
-    border: 4px double #e5c28a;
-    border-radius: 24px 24px 10px 10px;
-    background: #225a4c;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 4px;
+    width: auto;
+    display: block;
 }
-
-.logo-icon i {
-    width: 4px;
-    height: 14px;
-    border-radius: 4px;
-    background: #f7dfa8;
-}
-
-.logo-icon i:nth-child(2) { height: 25px; }
-.logo-icon i:nth-child(3) { height: 18px; }
 
 .logo h2 {
     font-size: 19px;
@@ -462,7 +447,6 @@ body {
     box-shadow: 0 4px 18px rgba(34, 90, 76, .08);
 }
 .logo h2 { font: bold 28px/1.1 "Songti SC", SimSun, serif; letter-spacing: 4px; color: var(--primary); }
-.logo-icon { box-shadow: 0 5px 12px rgba(34, 90, 76, .32); }
 .header a {
     padding: 0 20px;
     border: 1px solid var(--primary);
@@ -1011,7 +995,7 @@ html.high-contrast button { border-color: #000; }
     .header { padding: 8px 4%; }
     .logo span:last-child { display: none; }
     .logo h2 { font-size: calc(22px * var(--fs)); }
-    .logo-icon { flex-basis: 42px; height: 42px; border-radius: 18px 18px 8px 8px; }
+    .logo-icon { height: 42px; }
     .mode-switch button { padding: 6px 9px; font-size: calc(15px * var(--fs)); }
     .container { width: 94%; }
     .hero { margin: 12px 0; padding: 22px 18px; }
@@ -1158,13 +1142,10 @@ footer { background: transparent; }
     filter: none;
 }
 
-/* 全局模式、长者二次确认、练习与文化卡片 */
+/* 全局模式、练习与文化卡片 */
 .header { flex-wrap: nowrap; align-items: center; gap: 8px; }
 .mode-switch { margin-left: auto; flex-shrink: 0; }
 .mode-switch button { white-space: nowrap; }
-#confirm-hint { position: fixed; z-index: 85; left: 50%; bottom: calc(82px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: 92vw; padding: 12px 18px; border-radius: 12px; background: #174f42; color: #fff; box-shadow: 0 5px 18px rgba(0,0,0,.18); text-align: center; font-size: calc(17px * var(--fs)); }
-#confirm-hint[hidden] { display: none; }
-.awaiting-confirm { outline: 3px solid #b6503e !important; outline-offset: 3px !important; }
 .secondary-button { min-height: 48px; padding: 10px 16px; border: 1px solid var(--primary); border-radius: 10px; background: var(--surface); color: var(--primary-dark); font-weight: 700; }
 .quiz-explanation { margin: 12px 0; color: var(--primary-dark); }
 #quiz-continue { width: 100%; margin-top: 8px; }
@@ -1246,7 +1227,7 @@ html[data-mode="learning"] #view-chat > #workspace { display: none; }
     .header { padding: 8px 3%; }
     .logo { gap: 7px; }
     .logo h2 { font-size: calc(19px * var(--fs)); }
-    .logo-icon { flex-basis: 38px; height: 38px; }
+    .logo-icon { height: 38px; }
     .mode-switch { gap: 4px; }
     .mode-switch button { padding: 6px 7px; font-size: calc(13px * var(--fs)); }
 }
@@ -1706,6 +1687,8 @@ html[data-mode="learning"] #view-chat > .hero .scene-hero-art { display: flex; }
 .field-label.light { color: rgba(255, 255, 255, .72); }
 .help-yue { margin: 2px 0 18px; color: #fff; font: bold calc(clamp(28px, 4vw, 40px) * var(--fs))/1.35 "Songti SC", SimSun, serif; }
 .help-zh { color: rgba(255, 255, 255, .9); font-size: calc(18px * var(--fs)); }
+.help-card .help-yue { margin: 2px 0 14px; color: rgba(255, 255, 255, .82); font-family: inherit; font-size: calc(18px * var(--fs)); font-weight: 400; line-height: 1.5; }
+.help-card .help-zh { margin: 2px 0 18px; color: #fff; font-family: "Songti SC", SimSun, serif; font-size: calc(clamp(28px, 4vw, 40px) * var(--fs)); font-weight: 700; line-height: 1.35; }
 .help-play { min-height: 48px; padding: 10px 22px; border: 0; border-radius: 10px; background: #f7dfa8; color: #3a2f1a; font-weight: 700; cursor: pointer; }
 .help-big { min-height: 48px; padding: 10px 22px; border: 1px solid rgba(255, 255, 255, .7); border-radius: 10px; background: transparent; color: #fff; font-weight: 700; cursor: pointer; }
 .help-wave { position: absolute; right: 28px; bottom: 28px; display: flex; align-items: center; gap: 4px; height: 44px; opacity: .55; }
@@ -1776,7 +1759,8 @@ html[data-mode="learning"] .hero.scene-hero {
     gap: 4px;
     min-height: 208px;
     padding: clamp(26px, 4vw, 46px) clamp(26px, 4.5vw, 54px);
-    border-color: #cfe0d6;
+    border: 1px solid #cfe0d6;
+    border-radius: 10px;
     text-align: left;
     background: linear-gradient(100deg, #eaf3ee 0%, #e3efe9 55%, #dcebe4 100%);
 }
@@ -1786,11 +1770,12 @@ html[data-mode="learning"] .hero.scene-hero h1 {
     letter-spacing: 3px;
     color: var(--primary-dark);
 }
-html[data-mode="learning"] .hero.scene-hero .scene-subtitle { font-size: calc(16px * var(--fs)); color: #4f6a5f; }
+html[data-mode="learning"] .hero.scene-hero .scene-subtitle { position: relative; z-index: 1; font-size: calc(16px * var(--fs)); color: #4f6a5f; }
 html[data-mode="learning"] .hero.scene-hero .scene-hero-art {
     background:
-        linear-gradient(90deg, rgba(234, 243, 238, .97) 0%, rgba(234, 243, 238, .60) 40%, rgba(234, 243, 238, 0) 66%),
-        url('/static/images/bg-learning.png') right center / auto 120% no-repeat;
+        linear-gradient(90deg, rgba(234, 243, 238, .97) 0%, rgba(234, 243, 238, .55) 36%, rgba(234, 243, 238, 0) 60%),
+        url('/static/images/hall-hero.png') no-repeat right 0 bottom 0 / auto 100%;
+    mix-blend-mode: multiply;
 }
 html[data-mode="learning"] .scene-seal {
     display: inline-flex;
@@ -1812,7 +1797,7 @@ html[data-mode="learning"] .scene-note {
     display: block;
     position: relative;
     z-index: 1;
-    margin-top: 10px;
+    margin-top: 8px;
     color: #7d9489;
     font-size: calc(13px * var(--fs));
     letter-spacing: 1px;
@@ -1953,7 +1938,7 @@ html[data-mode="learning"] .learning-shortcuts button::after {
 @media (max-width: 820px) {
     html[data-mode="learning"] .learning-shortcuts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     html[data-mode="learning"] .daily-card h2 { font-size: calc(30px * var(--fs)); }
-    html[data-mode="learning"] .hero.scene-hero { min-height: 170px; }
+    html[data-mode="learning"] .hero.scene-hero { min-height: 140px; }
     html[data-mode="learning"] .translate-direction { font-size: calc(22px * var(--fs)); }
 }
 
@@ -1982,6 +1967,7 @@ html[data-mode="companion"] .hero.scene-hero .scene-loc { margin-bottom: 8px; co
 html[data-mode="companion"] .hero.scene-hero .scene-subtitle { font-size: calc(16px * var(--fs)); color: #6d5a48; }
 html[data-mode="companion"] .hero.scene-hero .scene-hero-art {
     background:
+        url('/static/images/steamer-hero-v2.png') no-repeat right -2px bottom 0 / auto 100%,
         radial-gradient(circle at 94% 8%, rgba(195, 154, 88, .16), transparent 42%),
         radial-gradient(circle at 90% 100%, rgba(47, 122, 103, .07), transparent 42%);
 }
