@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- 播放：实心三角，与线描图标同色同视觉大小 -->
+    <path
+        android:fillColor="@color/app_primary"
+        android:pathData="M8.4,5.4 L18.4,12 L8.4,18.6 Z"
+        android:strokeColor="@color/app_primary"
+        android:strokeLineJoin="round"
+        android:strokeWidth="1.4" />
+</vector>

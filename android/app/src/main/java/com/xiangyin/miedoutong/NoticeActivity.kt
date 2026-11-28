@@ -57,6 +57,12 @@ class NoticeActivity : ModeActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_notice)
+        PageChrome.bindHeader(
+            this,
+            "通知",
+            "拍照听通知",
+            "拍照或选择图片，识别通知内容后听粤语。",
+        )
 
         ivNotice = findViewById(R.id.iv_notice)
         etNotice = findViewById(R.id.et_notice)
@@ -115,6 +121,8 @@ class NoticeActivity : ModeActivity() {
             intent.getBooleanExtra(EXTRA_PICK_GALLERY, false) -> pickGallery()
             else -> tvStatus.text = "点「拍一张」或「从相册选」，两种方式使用同一识别流程。"
         }
+
+        PageChrome.applyTextPreferences(this, findViewById(android.R.id.content))
     }
 
     private fun setupTextWatcher() {
@@ -125,7 +133,8 @@ class NoticeActivity : ModeActivity() {
             override fun afterTextChanged(s: Editable?) {
                 val text = s?.toString()?.trim().orEmpty()
                 cardHighlights.visibility = if (text.isEmpty()) View.GONE else View.VISIBLE
-                tvHighlights.text = NoticeHighlights.format(text)
+                tvHighlights.text =
+                    ChineseConvert.apply(NoticeHighlights.format(text), Prefs.script(this@NoticeActivity))
                 val generated = generatedFromText
                 if (generated != null && generated != text) {
                     tvStatus.text = "原文已修改，请点「听粤语」重新生成；「重播」仍播放刚才那段声音。"
@@ -221,6 +230,7 @@ class NoticeActivity : ModeActivity() {
             return
         }
         ivNotice.setImageBitmap(bitmap)
+        ivNotice.visibility = View.VISIBLE
         player.stop()
         audioUrl = null
         generatedFromText = null

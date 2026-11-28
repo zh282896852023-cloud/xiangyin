@@ -35,11 +35,18 @@ object Prefs {
         prefs(context).edit().putString("home_mode", value).apply()
     }
 
-    /** 显示文字：默认简体。 */
+    /** 显示文字：沿用原设置键，默认简体。 */
     fun traditional(context: Context): Boolean = prefs(context).getBoolean("text_traditional", false)
 
     fun setTraditional(context: Context, value: Boolean) {
         prefs(context).edit().putBoolean("text_traditional", value).apply()
+    }
+
+    /** 成员 2 的展示组件也读取同一份繁简设置。 */
+    fun script(context: Context): String = if (traditional(context)) "traditional" else "simplified"
+
+    fun setScript(context: Context, value: String) {
+        setTraditional(context, value == "traditional")
     }
 
     /** 译文自动朗读，默认开启。 */

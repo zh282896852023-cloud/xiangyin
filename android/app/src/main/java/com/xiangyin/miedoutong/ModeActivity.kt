@@ -47,7 +47,10 @@ abstract class ModeActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(getColor(R.color.app_background))
         }
-        wrapper.addView(buildModeBar())
+        // 新首页和纸张风场景页已经带有模式按钮，不再重复添加旧模式栏。
+        if (content.findViewById<View>(R.id.mode_switch) == null) {
+            wrapper.addView(buildModeBar())
+        }
         wrapper.addView(
             content,
             LinearLayout.LayoutParams(
@@ -59,6 +62,19 @@ abstract class ModeActivity : Activity() {
         super.setContentView(wrapper)
         refreshModeBar()
         Lang.apply(wrapper)
+    }
+
+    /** 新界面自己的模式按钮也走统一的提示、二次确认和页面联动。 */
+    internal fun bindModeSwitch(view: TextView, mode: String, onChanged: () -> Unit) {
+        val civic = mode == "civic"
+        bindAction(
+            view,
+            if (civic) "粤伴生活" else "粤学模式",
+            if (civic) R.raw.prompt_mode_civic else R.raw.prompt_mode_learn,
+        ) {
+            setAppMode(mode)
+            onChanged()
+        }
     }
 
     private fun buildModeBar(): View {

@@ -2,6 +2,7 @@ package com.xiangyin.miedoutong
 
 import android.content.Context
 import android.icu.text.Transliterator
+import android.os.Build
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
@@ -31,12 +32,21 @@ object Lang {
     private val hintStates = WeakHashMap<TextView, HintState>()
 
     private val toTraditional: Transliterator? by lazy {
-        create("Simplified-Traditional") ?: create("Hans-Hant")
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            create("Simplified-Traditional") ?: create("Hans-Hant")
+        } else {
+            null
+        }
     }
     private val toSimplified: Transliterator? by lazy {
-        create("Traditional-Simplified") ?: create("Hant-Hans")
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            create("Traditional-Simplified") ?: create("Hant-Hans")
+        } else {
+            null
+        }
     }
 
+    @android.annotation.TargetApi(Build.VERSION_CODES.Q)
     private fun create(id: String): Transliterator? = try {
         Transliterator.getInstance(id)
     } catch (_: Exception) {
@@ -46,14 +56,20 @@ object Lang {
     /** 按当前设置转换一段文字；不会改动调用方保存的原始数据。 */
     fun tr(context: Context, text: String): String {
         if (text.isBlank()) return text
+        val script = Prefs.script(context)
+        // android.icu Transliterator 从 API 29 才提供，低版本使用随包映射。
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            return ChineseConvert.apply(text, script)
+        }
         return try {
-            if (Prefs.traditional(context)) {
-                toTraditional?.transliterate(text) ?: text
+            val converted = if (Prefs.traditional(context)) {
+                toTraditional?.transliterate(text)
             } else {
-                toSimplified?.transliterate(text) ?: text
+                toSimplified?.transliterate(text)
             }
+            converted ?: ChineseConvert.apply(text, script)
         } catch (_: Exception) {
-            text
+            ChineseConvert.apply(text, script)
         }
     }
 

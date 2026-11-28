@@ -1,17 +1,23 @@
 package com.xiangyin.miedoutong
 
 import android.Manifest
+import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.Drawable
 import android.media.MediaRecorder
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.provider.Settings
 import android.util.Log
 import android.util.TypedValue
 import android.view.MotionEvent
@@ -54,6 +60,8 @@ class MainActivity : ModeActivity() {
     private lateinit var tvHistoryEmpty: TextView
     private lateinit var switchFace: Switch
     private lateinit var switchContrast: Switch
+    private lateinit var modeCivic: TextView
+    private lateinit var modeLearn: TextView
     private lateinit var sectionCivic: View
     private lateinit var sectionLearn: View
     private lateinit var tvDailyYue: TextView
@@ -61,6 +69,29 @@ class MainActivity : ModeActivity() {
     private lateinit var tvDailyMandarin: TextView
     private lateinit var tvDailyScene: TextView
     private lateinit var btnDailyPlay: Button
+
+    // 「我的」双页签设置页
+    private lateinit var profileTvBrand: TextView
+    private lateinit var profileModeCivic: TextView
+    private lateinit var profileModeLearn: TextView
+    private lateinit var profileModeSwitch: View
+    private lateinit var tabDisplay: View
+    private lateinit var tabRecord: View
+    private lateinit var tabIconDisplay: ImageView
+    private lateinit var tabIconRecord: ImageView
+    private lateinit var tabTextDisplay: TextView
+    private lateinit var tabTextRecord: TextView
+    private lateinit var tabUnderlineDisplay: View
+    private lateinit var tabUnderlineRecord: View
+    private lateinit var contentDisplay: View
+    private lateinit var contentRecord: View
+    private lateinit var tvPreviewYue: TextView
+    private lateinit var tvPreviewJyutping: TextView
+    private lateinit var ivPreview: ImageView
+    private lateinit var switchAutoread: Switch
+    private lateinit var switchVibrate: Switch
+    private lateinit var switchJyutping: Switch
+    private var currentTab = 0 // 0=显示与朗读 1=录音与翻译
 
     private var homeMode = "civic"
     private var daily: DailySentence? = null
@@ -92,6 +123,12 @@ class MainActivity : ModeActivity() {
     private val handler = Handler(Looper.getMainLooper())
     private val player = AudioPlayer()
 
+    /** 播放区按钮的四种状态：无音频 / 播放中 / 已暂停 / 播完可重播。 */
+    private enum class PlayState { NONE, PLAYING, PAUSED, ENDED }
+
+    private var playState = PlayState.NONE
+    private var activeHoldView: Button? = null
+
     private val tick = object : Runnable {
         override fun run() {
             if (!recording) return
@@ -116,6 +153,10 @@ class MainActivity : ModeActivity() {
         player.speechRate = Prefs.speechRate(this)
 
         homeMode = Prefs.mode(this)
+        bindAction(modeCivic, "粤伴生活", R.raw.prompt_mode_civic) { switchMode("civic") }
+        bindAction(modeLearn, "粤学模式", R.raw.prompt_mode_learn) { switchMode("learn") }
+        bindAction(profileModeCivic, "粤伴生活", R.raw.prompt_mode_civic) { switchMode("civic") }
+        bindAction(profileModeLearn, "粤学模式", R.raw.prompt_mode_learn) { switchMode("learn") }
         bindAction(findViewById(R.id.btn_help), "需要帮助", R.raw.prompt_help) {
             startActivity(Intent(this, HelpCenterActivity::class.java))
         }
@@ -145,11 +186,14 @@ class MainActivity : ModeActivity() {
         attachHold(findViewById(R.id.btn_hold_yue), "yue2zh")
         attachHold(findViewById(R.id.btn_hold_zh), "zh2yue")
 
-        bindAction(findViewById(R.id.btn_replay), "重播", R.raw.prompt_replay) {
-            lastAudioUrl?.let { playAudio(it, measureLatency = false) }
+        bindAction(findViewById(R.id.btn_replay), "播放、暂停或重播译文", R.raw.prompt_replay) {
+            onPlaybackButtonClick()
         }
         bindAction(findViewById(R.id.btn_more), "选择已有录音或输入文字", R.raw.prompt_more) {
-            startActivity(Intent(this, ConversationActivity::class.java))
+            startActivity(
+                Intent(this, ConversationActivity::class.java)
+                    .putExtra(ConversationActivity.EXTRA_DIRECTION, resolveInitialDirection())
+            )
         }
 
         switchFace.contentDescription = "面对面。粤伴生活需两次点击，粤学模式点一次"
@@ -168,6 +212,7 @@ class MainActivity : ModeActivity() {
             if (confirmAction(switchContrast, "高对比度", R.raw.prompt_contrast)) {
                 Prefs.setHighContrast(this, checked)
                 applyTheme()
+                refreshProfilePreview()
                 renderPhrases()
                 renderHistory()
             } else {
@@ -205,6 +250,8 @@ class MainActivity : ModeActivity() {
         tvHistoryEmpty = findViewById(R.id.tv_history_empty)
         switchFace = findViewById(R.id.switch_face)
         switchContrast = findViewById(R.id.switch_contrast)
+        modeCivic = findViewById(R.id.mode_civic)
+        modeLearn = findViewById(R.id.mode_learn)
         sectionCivic = findViewById(R.id.section_civic)
         sectionLearn = findViewById(R.id.section_learn)
         tvDailyYue = findViewById(R.id.tv_daily_yue)
@@ -212,6 +259,27 @@ class MainActivity : ModeActivity() {
         tvDailyMandarin = findViewById(R.id.tv_daily_mandarin)
         tvDailyScene = findViewById(R.id.tv_daily_scene)
         btnDailyPlay = findViewById(R.id.btn_daily_play)
+
+        profileTvBrand = findViewById(R.id.profile_tv_brand)
+        profileModeCivic = findViewById(R.id.profile_mode_civic)
+        profileModeLearn = findViewById(R.id.profile_mode_learn)
+        profileModeSwitch = findViewById(R.id.profile_mode_switch)
+        tabDisplay = findViewById(R.id.tab_display)
+        tabRecord = findViewById(R.id.tab_record)
+        tabIconDisplay = findViewById(R.id.tab_icon_display)
+        tabIconRecord = findViewById(R.id.tab_icon_record)
+        tabTextDisplay = findViewById(R.id.tab_text_display)
+        tabTextRecord = findViewById(R.id.tab_text_record)
+        tabUnderlineDisplay = findViewById(R.id.tab_underline_display)
+        tabUnderlineRecord = findViewById(R.id.tab_underline_record)
+        contentDisplay = findViewById(R.id.profile_content_display)
+        contentRecord = findViewById(R.id.profile_content_record)
+        tvPreviewYue = findViewById(R.id.tv_preview_yue)
+        tvPreviewJyutping = findViewById(R.id.tv_preview_jyutping)
+        ivPreview = findViewById(R.id.iv_preview)
+        switchAutoread = findViewById(R.id.switch_autoread)
+        switchVibrate = findViewById(R.id.switch_vibrate)
+        switchJyutping = findViewById(R.id.switch_jyutping)
     }
 
     // ---------- 底部导航 ----------
@@ -241,27 +309,45 @@ class MainActivity : ModeActivity() {
         val pageIds = intArrayOf(R.id.page_home, R.id.page_phrases, R.id.page_history, R.id.page_profile)
         val iconIds = intArrayOf(R.id.icon_home, R.id.icon_phrases, R.id.icon_history, R.id.icon_profile)
         val labelIds = intArrayOf(R.id.label_home, R.id.label_phrases, R.id.label_history, R.id.label_profile)
+        val labelStrings = intArrayOf(R.string.nav_home, R.string.nav_phrases, R.string.nav_history, R.string.nav_profile)
+        val pillIds = intArrayOf(
+            R.id.nav_home_pill, R.id.nav_phrases_pill, R.id.nav_history_pill, R.id.nav_profile_pill
+        )
 
         for (i in pageIds.indices) {
-            findViewById<View>(pageIds[i]).visibility = if (i == index) View.VISIBLE else View.GONE
-            val color = navColor(i == index)
+            val selected = i == index
+            findViewById<View>(pageIds[i]).visibility = if (selected) View.VISIBLE else View.GONE
+            val color = navColor(selected)
+            // 选中时用主题浅色底包住图标，未选中清掉底色
+            findViewById<View>(pillIds[i]).background = if (selected) {
+                val palette = Theme.palette(this)
+                if (palette.highContrast) {
+                    Theme.rectStroke(this, Color.WHITE, Color.BLACK, 1, 999)
+                } else {
+                    Theme.rect(this, palette.selectedBg, 999)
+                }
+            } else {
+                null
+            }
             findViewById<ImageView>(iconIds[i]).apply {
                 imageTintList = ColorStateList.valueOf(color)
-                setBackgroundResource(if (i == index) R.drawable.bg_nav_selected else 0)
+                isSelected = selected
             }
             findViewById<TextView>(labelIds[i]).apply {
+                text = disp(getString(labelStrings[i]))
                 setTextColor(color)
-                typeface = if (i == index) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+                typeface = if (selected) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+                isSelected = selected
             }
         }
     }
 
     private fun navColor(selected: Boolean): Int {
-        val contrast = Prefs.highContrast(this)
+        val palette = Theme.palette(this)
         return when {
-            selected -> if (contrast) Color.parseColor("#0B3B2E") else getColor(R.color.app_primary)
-            contrast -> Color.BLACK
-            else -> getColor(R.color.app_nav_unselected)
+            selected -> palette.accent
+            palette.highContrast -> Color.BLACK
+            else -> palette.muted
         }
     }
 
@@ -292,7 +378,7 @@ class MainActivity : ModeActivity() {
         val card = findViewById<View>(cardId)
         val titleView = card.findViewById<TextView>(R.id.tv_scene_title)
         titleView.text = title
-        titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f * Prefs.fontScale(this))
+        titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f * Prefs.fontScale(this))
         sceneTitles.add(titleView)
         card.findViewById<ImageView>(R.id.iv_scene).apply {
             setImageResource(imageId)
@@ -309,8 +395,35 @@ class MainActivity : ModeActivity() {
 
     // ---------- 模式切换 / 每日一句 ----------
 
+    private fun switchMode(mode: String) {
+        if (homeMode == mode) return
+        homeMode = mode
+        Prefs.setMode(this, mode)
+        applyMode()
+        applyTheme()
+        refreshProfilePreview()
+    }
+
     private fun applyMode() {
         val civic = homeMode == "civic"
+        val palette = Theme.palette(this)
+        val unselectedColor = palette.muted
+
+        fun styleTab(tab: TextView, selected: Boolean) {
+            tab.background = if (selected) Theme.rect(this, palette.accent, 8) else null
+            tab.setTextColor(if (selected) Color.WHITE else unselectedColor)
+            tab.typeface = if (selected) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+        }
+        styleTab(modeCivic, civic)
+        styleTab(modeLearn, !civic)
+        styleTab(profileModeCivic, civic)
+        styleTab(profileModeLearn, !civic)
+        modeCivic.text = disp("粤伴生活")
+        modeLearn.text = disp("粤学模式")
+        profileModeCivic.text = disp("粤伴生活")
+        profileModeLearn.text = disp("粤学模式")
+        profileModeSwitch.background = Theme.rectStroke(this, palette.illustrationLight, palette.border, 1, 12)
+
         sectionCivic.visibility = if (civic) View.VISIBLE else View.GONE
         sectionLearn.visibility = if (civic) View.GONE else View.VISIBLE
         if (!civic) renderDaily()
@@ -319,7 +432,11 @@ class MainActivity : ModeActivity() {
     override fun onModeChanged(mode: String) {
         homeMode = mode
         if (recording) cancelRecording("模式已切换，本次录音已取消。")
-        if (::sectionCivic.isInitialized) applyMode()
+        if (::sectionCivic.isInitialized) {
+            applyMode()
+            applyTheme()
+            refreshProfilePreview()
+        }
     }
 
     /** 按手机本地日期取句：同一天重开仍是同一句，换一天换一句。 */
@@ -328,11 +445,11 @@ class MainActivity : ModeActivity() {
         val item = sentences[Calendar.getInstance().get(Calendar.DAY_OF_YEAR) % sentences.size]
         daily = item
         val scale = Prefs.fontScale(this)
-        tvDailyYue.text = item.cantonese
-        tvDailyJyutping.text = item.jyutping
-        tvDailyJyutping.visibility = if (Prefs.showJyutping(this)) View.VISIBLE else View.GONE
-        tvDailyMandarin.text = item.mandarin
-        tvDailyScene.text = item.scene
+        val palette = Theme.palette(this)
+        val showJp = Prefs.showJyutping(this)
+        tvDailyYue.text = disp(item.cantonese)
+        tvDailyMandarin.text = disp(item.mandarin)
+        tvDailyScene.text = disp(item.scene)
         val progress = LearningStore.progress(this)
         findViewById<TextView>(R.id.tv_daily_progress).text =
             "连续 ${progress.streakDays} 天 · 累计 ${progress.totalDays} 天" +
@@ -341,10 +458,16 @@ class MainActivity : ModeActivity() {
         tvDailyJyutping.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f * scale)
         tvDailyMandarin.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f * scale)
         tvDailyScene.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f * scale)
-        if (Prefs.highContrast(this)) {
-            tvDailyYue.setTextColor(Color.BLACK)
-            tvDailyMandarin.setTextColor(Color.parseColor("#222222"))
-            tvDailyScene.setTextColor(Color.BLACK)
+        tvDailyYue.setTextColor(palette.text)
+        tvDailyMandarin.setTextColor(palette.muted)
+        tvDailyScene.setTextColor(palette.text)
+        if (showJp) {
+            tvDailyJyutping.text = item.jyutping
+            tvDailyJyutping.visibility = View.VISIBLE
+            tvDailyJyutping.setTextColor(palette.accent)
+        } else {
+            tvDailyJyutping.text = ""
+            tvDailyJyutping.visibility = View.GONE
         }
     }
 
@@ -397,7 +520,7 @@ class MainActivity : ModeActivity() {
                             requestMicPermission()
                             return@setOnTouchListener true
                         }
-                        startRecording(dir)
+                        if (startRecording(dir)) setRecordingUi(v)
                     }
                     true
                 }
@@ -463,15 +586,9 @@ class MainActivity : ModeActivity() {
             return
         }
         val granted = grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
-        val dir = pendingDirection
         pendingDirection = null
         tvHomeStatus.text = if (granted) {
-            if (dir != null && startRecording(dir)) {
-                tapMode = true
-                "麦克风已允许，正在听……再点一下按钮结束，或重新按住说话。"
-            } else {
-                "麦克风已允许。按住按钮说话，松开就翻译并播放。"
-            }
+            "麦克风已允许。按住按钮说话，松开就翻译并播放。"
         } else {
             "没有麦克风权限，无法录音。可点按钮再次申请，或到系统设置 → 应用 → 咩都通 → 权限 里开启。"
         }
@@ -505,7 +622,7 @@ class MainActivity : ModeActivity() {
             remainingSeconds = 30
             tvHomeTimer.visibility = View.VISIBLE
             tvHomeTimer.text = "正在听 · 剩余 30 秒"
-            tvHomeStatus.text = "正在听……松开按钮结束。"
+            tvHomeStatus.text = "正在录音……松开按钮结束。"
             handler.postDelayed(tick, 1000)
             handler.postDelayed(autoStop, MAX_RECORD_MS)
             true
@@ -522,9 +639,11 @@ class MainActivity : ModeActivity() {
         val releasedAt = SystemClock.elapsedRealtime()
         recording = false
         tapMode = false
+        clearRecordingUi()
         handler.removeCallbacks(tick)
         handler.removeCallbacks(autoStop)
         tvHomeTimer.visibility = View.GONE
+        Prefs.setLastDirection(this, direction)
 
         val file = recordFile
         try {
@@ -571,6 +690,7 @@ class MainActivity : ModeActivity() {
         if (!recording) return
         recording = false
         tapMode = false
+        clearRecordingUi()
         handler.removeCallbacks(tick)
         handler.removeCallbacks(autoStop)
         tvHomeTimer.visibility = View.GONE
@@ -583,7 +703,7 @@ class MainActivity : ModeActivity() {
         applyRecordingLabels()
         recordFile?.delete()
         recordFile = null
-        tvHomeStatus.text = message + "按住按钮可以重新录。"
+        tvHomeStatus.text = message + "可以重新录。"
     }
 
     private fun releaseRecorder() {
@@ -596,6 +716,39 @@ class MainActivity : ModeActivity() {
         } catch (_: Exception) {
         }
         recorder = null
+    }
+
+    // ---------- 录音按钮状态 ----------
+
+    private fun setRecordingUi(view: View) {
+        val button = view as? Button ?: return
+        activeHoldView = button
+        button.background = Theme.rect(this, Theme.palette(this).accentDark, 14)
+        button.setTextColor(Color.WHITE)
+        button.setCompoundDrawablesRelativeWithIntrinsicBounds(0, R.drawable.ic_mic_white, 0, 0)
+        button.compoundDrawableTintList = ColorStateList.valueOf(Color.WHITE)
+        button.setText(R.string.recording_state)
+        button.contentDescription = getString(R.string.recording_state)
+    }
+
+    private fun clearRecordingUi() {
+        val button = activeHoldView ?: return
+        activeHoldView = null
+        val palette = Theme.palette(this)
+        val label = recordLabel(button.id)
+        button.background = Theme.rectStroke(this, palette.surface, palette.border, 1, 14)
+        button.setTextColor(if (palette.highContrast) Color.BLACK else palette.text)
+        button.setCompoundDrawablesRelativeWithIntrinsicBounds(0, R.drawable.ic_mic_green, 0, 0)
+        button.compoundDrawableTintList = ColorStateList.valueOf(
+            if (palette.highContrast) Color.BLACK else palette.accent
+        )
+        button.text = label
+        button.contentDescription = label
+    }
+
+    private fun recordLabel(buttonId: Int): String {
+        val noun = if (buttonId == R.id.btn_hold_yue) "讲粤语" else "说普通话"
+        return disp("按住$noun")
     }
 
     private fun upload(file: File, requestId: String) {
@@ -661,10 +814,11 @@ class MainActivity : ModeActivity() {
         lastDirectionLabel = if (dir == "zh2yue") "普通话 → 粤语" else "粤语 → 普通话"
         Prefs.setLastDirection(this, dir)
 
-        tvSource.text = lastSource
-        tvTranslated.text = lastTranslated
-        tvFaceSource.text = lastSource
-        tvFaceTranslated.text = lastTranslated
+        // 原始数据保留；展示时按繁简偏好转换
+        tvSource.text = disp(lastSource)
+        tvTranslated.text = disp(lastTranslated)
+        tvFaceSource.text = disp(lastSource)
+        tvFaceTranslated.text = disp(lastTranslated)
         cardResult.visibility = View.VISIBLE
         tvHomeStatus.text = "译文已显示，正在准备语音……"
         updateResultMode()
@@ -684,13 +838,13 @@ class MainActivity : ModeActivity() {
             showPipelineText(dir, result.asrText, result.translatedText, requestId)
         }
         lastAudioUrl = result.audioUrl
-        btnReplay.visibility = View.VISIBLE
+        playState = PlayState.NONE
+        updatePlaybackUi()
         tvHomeStatus.text = "转换完成。"
         if (Prefs.autoPlay(this)) {
             playAudio(result.audioUrl, measureLatency = true, requestId = requestId)
         } else {
-            btnReplay.text = "▶ 重播"
-            tvPlayStatus.text = "已关闭自动朗读，可点「重播」播放译文。"
+            tvPlayStatus.text = "已关闭自动朗读，点播放按钮手动听。"
             tvLatency.text = ""
         }
     }
@@ -704,18 +858,72 @@ class MainActivity : ModeActivity() {
         faceResult.visibility = if (faceMode) View.VISIBLE else View.GONE
     }
 
+    /** 按当前播放状态切换按钮：播放中→暂停，暂停→继续，播完→重播。 */
+    private fun onPlaybackButtonClick() {
+        val url = lastAudioUrl ?: return
+        when (playState) {
+            PlayState.PLAYING -> {
+                player.pause()
+                playState = PlayState.PAUSED
+                tvPlayStatus.text = "已暂停，点继续播放接着听。"
+            }
+            PlayState.PAUSED -> {
+                player.resume()
+                playState = PlayState.PLAYING
+                tvPlayStatus.text = "正在播放译文……"
+            }
+            PlayState.ENDED, PlayState.NONE -> {
+                playAudio(url, measureLatency = false)
+                return
+            }
+        }
+        updatePlaybackUi()
+    }
+
+    /** 图标、文字、无障碍说明三者跟随同一个状态，避免互相矛盾。 */
+    private fun updatePlaybackUi() {
+        val (iconRes, label) = when (playState) {
+            PlayState.PLAYING -> R.drawable.ic_pause to getString(R.string.pause_audio)
+            PlayState.PAUSED -> R.drawable.ic_play to getString(R.string.resume_audio)
+            PlayState.ENDED -> R.drawable.ic_replay to getString(R.string.replay_audio)
+            PlayState.NONE -> R.drawable.ic_play to getString(R.string.play_audio)
+        }
+        val palette = Theme.palette(this)
+        btnReplay.setCompoundDrawablesRelativeWithIntrinsicBounds(iconRes, 0, 0, 0)
+        btnReplay.text = disp(label)
+        btnReplay.contentDescription = disp(label)
+        btnReplay.visibility = if (lastAudioUrl == null) View.GONE else View.VISIBLE
+        val tint = if (palette.highContrast) Color.BLACK else palette.accent
+        btnReplay.compoundDrawableTintList = ColorStateList.valueOf(tint)
+        btnReplay.setTextColor(tint)
+    }
+
     private fun playAudio(url: String, measureLatency: Boolean, requestId: String = activePerfId) {
-        btnReplay.text = "▶ 重播"
+        playState = PlayState.PLAYING
+        updatePlaybackUi()
         tvPlayStatus.text = "正在播放译文……"
         player.playUrl(
             url,
             onError = { message ->
-                if (requestId == activePerfId) tvPlayStatus.text = message
+                if (requestId == activePerfId) {
+                    playState = PlayState.NONE
+                    updatePlaybackUi()
+                    tvPlayStatus.text = message
+                }
             },
             onComplete = {
-                if (requestId == activePerfId) tvPlayStatus.text = "播放结束，可以点重播。"
+                if (requestId == activePerfId) {
+                    playState = PlayState.ENDED
+                    updatePlaybackUi()
+                    tvPlayStatus.text = "播放结束，可以点重播。"
+                }
             },
             onStarted = {
+                if (requestId == activePerfId) {
+                    playState = PlayState.PLAYING
+                    updatePlaybackUi()
+                    tvPlayStatus.text = "正在播放译文……"
+                }
                 if (requestId == activePerfId && measureLatency && processStartedAt > 0) {
                     val now = SystemClock.elapsedRealtime()
                     val textMs = textShownAt - processStartedAt
@@ -737,21 +945,19 @@ class MainActivity : ModeActivity() {
 
     private fun renderPhrases() {
         val scale = Prefs.fontScale(this)
-        val contrast = Prefs.highContrast(this)
+        val palette = Theme.palette(this)
 
         phraseContainer.removeAllViews()
         for (phrase in LocalContent.phrases) {
             val item = layoutInflater.inflate(R.layout.item_phrase, phraseContainer, false)
             val zh = item.findViewById<TextView>(R.id.tv_mandarin)
             val yue = item.findViewById<TextView>(R.id.tv_cantonese)
-            zh.text = phrase.mandarin
-            yue.text = phrase.cantonese
+            zh.text = disp(phrase.mandarin)
+            yue.text = disp(phrase.cantonese)
             zh.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f * scale)
             yue.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f * scale)
-            if (contrast) {
-                zh.setTextColor(Color.BLACK)
-                yue.setTextColor(Color.BLACK)
-            }
+            zh.setTextColor(palette.text)
+            yue.setTextColor(palette.text)
             bindAction(item.findViewById(R.id.btn_play_zh), "听普通话", R.raw.prompt_play_zh) {
                 player.playRaw(this, phrase.mandarinAudio, onError = { showToast(it) })
             }
@@ -766,14 +972,12 @@ class MainActivity : ModeActivity() {
             val item = layoutInflater.inflate(R.layout.item_help_entry, helpContainer, false)
             val zh = item.findViewById<TextView>(R.id.tv_help_zh)
             val yue = item.findViewById<TextView>(R.id.tv_help_yue)
-            zh.text = card.mandarin
-            yue.text = card.cantonese
+            zh.text = disp(card.mandarin)
+            yue.text = disp(card.cantonese)
             zh.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f * scale)
             yue.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f * scale)
-            if (contrast) {
-                zh.setTextColor(Color.BLACK)
-                yue.setTextColor(Color.parseColor("#222222"))
-            }
+            zh.setTextColor(palette.text)
+            yue.setTextColor(palette.muted)
             val prompt = when (index) {
                 0 -> R.raw.prompt_help_card_general
                 1 -> R.raw.prompt_help_card_lost
@@ -793,7 +997,7 @@ class MainActivity : ModeActivity() {
 
     private fun renderHistory() {
         val scale = Prefs.fontScale(this)
-        val contrast = Prefs.highContrast(this)
+        val palette = Theme.palette(this)
         historyContainer.removeAllViews()
         tvHistoryEmpty.visibility = if (history.isEmpty()) View.VISIBLE else View.GONE
 
@@ -801,20 +1005,18 @@ class MainActivity : ModeActivity() {
         for (entry in history) {
             val item = layoutInflater.inflate(R.layout.item_history, historyContainer, false)
             item.findViewById<TextView>(R.id.tv_history_meta).text =
-                "${entry.direction} · ${timeFormat.format(Date(entry.time))}"
+                "${disp(entry.direction)} · ${timeFormat.format(Date(entry.time))}"
             val source = item.findViewById<TextView>(R.id.tv_history_source)
             val translated = item.findViewById<TextView>(R.id.tv_history_translated)
-            source.text = entry.source
-            translated.text = entry.translated
+            source.text = disp(entry.source)
+            translated.text = disp(entry.translated)
             source.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f * scale)
             translated.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f * scale)
-            if (contrast) {
-                source.setTextColor(Color.parseColor("#222222"))
-                translated.setTextColor(Color.BLACK)
-            }
+            source.setTextColor(palette.muted)
+            translated.setTextColor(palette.text)
 
             val star = item.findViewById<TextView>(R.id.btn_star)
-            star.text = if (entry.favorite) "★ 已收藏" else "☆ 收藏"
+            star.text = if (entry.favorite) disp("★ 已收藏") else disp("☆ 收藏")
             val favoriteLabel = if (entry.favorite) "取消收藏" else "收藏"
             val favoritePrompt = if (entry.favorite) R.raw.prompt_unfavorite else R.raw.prompt_favorite
             bindAction(star, favoriteLabel, favoritePrompt) { toggleFavorite(entry.id) }
@@ -841,154 +1043,345 @@ class MainActivity : ModeActivity() {
 
     // ---------- 我的 ----------
 
-    private fun initSettings() {
+    /** 展示用繁简转换：原始数据不动，仅按当前偏好渲染。 */
+    private fun disp(text: String): String = ChineseConvert.apply(text, Prefs.script(this))
+
+    /** 进入翻译页的初始方向：预设固定方向，或记住上次。 */
+    private fun resolveInitialDirection(): String = when (Prefs.defaultDirection(this)) {
+        "yue2zh" -> "yue2zh"
+        "zh2yue" -> "zh2yue"
+        else -> Prefs.lastDirection(this) ?: "zh2yue"
+    }
+
+    private fun selectProfileTab(index: Int) {
+        currentTab = index
+        contentDisplay.visibility = if (index == 0) View.VISIBLE else View.GONE
+        contentRecord.visibility = if (index == 1) View.VISIBLE else View.GONE
+        renderProfile()
+    }
+
+    private fun renderProfile() {
+        val palette = Theme.palette(this)
+        renderProfileLabels()
+        applyProfileColors(palette)
+        renderFontOptions()
+        renderScriptOptions()
+        renderRateOptions()
+        renderDirectionOptions()
+        renderSwitchTints(palette)
+        refreshProfilePreview()
+    }
+
+    private fun renderProfileLabels() {
+        profileTvBrand.text = disp("咩都通")
+        findViewById<TextView>(R.id.profile_header_title).text = disp("我的设置")
+        findViewById<TextView>(R.id.profile_header_sub1).text = disp("自动保存")
+        findViewById<TextView>(R.id.profile_header_sub2).text = disp("重开后仍保留")
+        tabTextDisplay.text = disp("显示与朗读")
+        tabTextRecord.text = disp("录音与翻译")
+        findViewById<TextView>(R.id.row_font_title).text = disp("字号")
+        findViewById<TextView>(R.id.row_script_title).text = disp("显示文字")
+        findViewById<TextView>(R.id.row_contrast_title).text = disp("高对比度")
+        findViewById<TextView>(R.id.row_contrast_desc).text = disp("白底黑字，方便阅读")
+        findViewById<TextView>(R.id.row_rate_title).text = disp("朗读语速")
+        findViewById<TextView>(R.id.row_autoread_title).text = disp("译文自动朗读")
+        findViewById<TextView>(R.id.row_autoread_desc).text =
+            disp("翻译完成后自动播放一次；关闭后仍可手动重播。")
+        findViewById<TextView>(R.id.row_vibrate_title).text = disp("录音振动提醒")
+        findViewById<TextView>(R.id.row_vibrate_desc).text = disp("开启时跟随系统设置")
+        findViewById<TextView>(R.id.row_jyutping_title).text = disp("粤语拼音")
+        findViewById<TextView>(R.id.row_jyutping_desc).text = disp("在粤语文字下显示粤拼")
+        findViewById<TextView>(R.id.row_direction_title).text = disp("预设翻译方向")
+        findViewById<TextView>(R.id.row_direction_desc).text =
+            disp("决定下次进入翻译页的初始方向，首页仍可临时切换。")
+        findViewById<TextView>(R.id.opt_dir_yue2zh).text = disp("粤语 → 普通话")
+        findViewById<TextView>(R.id.opt_dir_zh2yue).text = disp("普通话 → 粤语")
+        findViewById<TextView>(R.id.opt_dir_last).text = disp("记住上次选择")
+        findViewById<TextView>(R.id.row_face_title).text = disp("面对面模式")
+        findViewById<TextView>(R.id.tv_face_desc).text =
+            disp("在首页右上角开启。上半屏文字旋转 180°，让对面的人也能正向阅读。")
+        findViewById<TextView>(R.id.tv_phone_top).text = disp("你好")
+        findViewById<TextView>(R.id.tv_phone_bottom).text = disp("你好")
+    }
+
+    private fun applyProfileColors(palette: ThemePalette) {
+        profileTvBrand.setTextColor(palette.title)
+        findViewById<TextView>(R.id.profile_header_title).setTextColor(palette.title)
+        findViewById<TextView>(R.id.profile_header_sub1).setTextColor(palette.muted)
+        findViewById<TextView>(R.id.profile_header_sub2).setTextColor(palette.muted)
+
+        fun styleTab(tab: TextView, icon: ImageView, underline: View, selected: Boolean) {
+            tab.setTextColor(if (selected) palette.accent else palette.muted)
+            tab.typeface = if (selected) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+            icon.imageTintList = ColorStateList.valueOf(if (selected) palette.accent else palette.muted)
+            underline.visibility = if (selected) View.VISIBLE else View.INVISIBLE
+            underline.background = Theme.underline(this, palette.accent)
+        }
+        styleTab(tabTextDisplay, tabIconDisplay, tabUnderlineDisplay, currentTab == 0)
+        styleTab(tabTextRecord, tabIconRecord, tabUnderlineRecord, currentTab == 1)
+
+        // 各设置项标题 / 说明统一着色
+        intArrayOf(
+            R.id.row_font_title, R.id.row_script_title, R.id.row_contrast_title,
+            R.id.row_rate_title, R.id.row_autoread_title,
+            R.id.row_vibrate_title, R.id.row_jyutping_title, R.id.row_direction_title,
+            R.id.row_face_title,
+        ).forEach { findViewById<TextView>(it).setTextColor(palette.text) }
+        intArrayOf(
+            R.id.row_contrast_desc, R.id.row_autoread_desc,
+            R.id.row_vibrate_desc, R.id.row_jyutping_desc,
+            R.id.row_direction_desc, R.id.tv_face_desc, R.id.tv_font_value, R.id.tv_rate_value,
+        ).forEach { findViewById<TextView>(it).setTextColor(palette.muted) }
+
+        // 预览卡 / 面对面卡高对比度时弱化插画
+        ivPreview.imageTintList =
+            if (palette.highContrast) ColorStateList.valueOf(Color.parseColor("#888888")) else null
+        findViewById<TextView>(R.id.tv_phone_top).setTextColor(palette.accent)
+        findViewById<TextView>(R.id.tv_phone_bottom).setTextColor(palette.text)
+    }
+
+    private fun refreshProfilePreview() {
+        val palette = Theme.palette(this)
         val scale = Prefs.fontScale(this)
+        val civic = homeMode == "civic"
+        val (yue, jp) = if (civic) {
+            "飲咗茶未呀？" to "jam2 zo2 caa4 mei6 aa3?"
+        } else {
+            "早晨，街坊！" to "zou2 san4, gaai1 fong1!"
+        }
+        tvPreviewYue.text = disp(yue)
+        tvPreviewYue.setTextColor(palette.text)
+        tvPreviewYue.setTextSize(TypedValue.COMPLEX_UNIT_SP, 24f * scale)
+        if (Prefs.showJyutping(this)) {
+            tvPreviewJyutping.text = jp
+            tvPreviewJyutping.visibility = View.VISIBLE
+            tvPreviewJyutping.setTextColor(palette.accent)
+        } else {
+            tvPreviewJyutping.text = ""
+            tvPreviewJyutping.visibility = View.GONE
+        }
+        ivPreview.setImageResource(if (civic) R.drawable.ic_steamer else R.drawable.ic_arcade)
+        ivPreview.imageTintList =
+            if (palette.highContrast) ColorStateList.valueOf(Color.parseColor("#888888")) else null
+    }
+
+    private fun styleSegment(tv: TextView, selected: Boolean, palette: ThemePalette) {
+        tv.background = if (selected) Theme.rect(this, palette.accent, 10) else null
+        tv.setTextColor(if (selected) Color.WHITE else palette.text)
+        tv.setCompoundDrawablesRelativeWithIntrinsicBounds(
+            0, 0, if (selected) R.drawable.ic_check_white else 0, 0
+        )
+        tv.compoundDrawableTintList = ColorStateList.valueOf(Color.WHITE)
+    }
+
+    private fun renderFontOptions() {
+        val palette = Theme.palette(this)
+        val scale = Prefs.fontScale(this)
+        val selected = when {
+            scale < 0.95f -> R.id.opt_font_small
+            scale > 1.1f -> R.id.opt_font_large
+            else -> R.id.opt_font_normal
+        }
+        intArrayOf(R.id.opt_font_small, R.id.opt_font_normal, R.id.opt_font_large)
+            .forEach { styleSegment(findViewById(it), it == selected, palette) }
+        val label = when (selected) {
+            R.id.opt_font_small -> "小"
+            R.id.opt_font_large -> "大"
+            else -> "标准"
+        }
+        findViewById<TextView>(R.id.tv_font_value).text = disp(label)
+    }
+
+    private fun renderScriptOptions() {
+        val palette = Theme.palette(this)
+        val simp = Prefs.script(this) == "simplified"
+        styleSegment(findViewById(R.id.opt_script_simplified), simp, palette)
+        styleSegment(findViewById(R.id.opt_script_traditional), !simp, palette)
+    }
+
+    private fun renderRateOptions() {
+        val palette = Theme.palette(this)
         val rate = Prefs.speechRate(this)
-        bindingSettings = true
-        findViewById<RadioButton>(
-            when {
-                scale < 0.95f -> R.id.rb_font_small
-                scale > 1.1f -> R.id.rb_font_large
-                else -> R.id.rb_font_normal
-            }
-        ).isChecked = true
-        findViewById<RadioButton>(
-            when {
-                rate < 0.9f -> R.id.rb_rate_slow
-                rate > 1.1f -> R.id.rb_rate_fast
-                else -> R.id.rb_rate_normal
-            }
-        ).isChecked = true
-        switchContrast.isChecked = Prefs.highContrast(this)
-        findViewById<RadioButton>(
-            if (Prefs.traditional(this)) R.id.rb_text_traditional else R.id.rb_text_simplified
-        ).isChecked = true
-        findViewById<RadioButton>(
-            if (Prefs.autoPlay(this)) R.id.rb_autoplay_on else R.id.rb_autoplay_off
-        ).isChecked = true
-        findViewById<RadioButton>(
-            if (Prefs.vibration(this)) R.id.rb_vibration_system else R.id.rb_vibration_off
-        ).isChecked = true
-        findViewById<RadioButton>(
-            if (Prefs.showJyutping(this)) R.id.rb_jyutping_show else R.id.rb_jyutping_hide
-        ).isChecked = true
-        findViewById<RadioButton>(
-            when (Prefs.defaultDirection(this)) {
-                "yue2zh" -> R.id.rb_dir_yue2zh
-                "zh2yue" -> R.id.rb_dir_zh2yue
-                else -> R.id.rb_dir_last
-            }
-        ).isChecked = true
-        bindingSettings = false
-
-        bindSettingChoices(
-            findViewById(R.id.rg_font),
-            intArrayOf(R.id.rb_font_small, R.id.rb_font_normal, R.id.rb_font_large),
-            arrayOf("小字号", "标准字号", "大字号"),
-            intArrayOf(R.raw.prompt_font_small, R.raw.prompt_font_normal, R.raw.prompt_font_large),
-        ) { checkedId ->
-            val value = when (checkedId) {
-                R.id.rb_font_small -> 0.9f
-                R.id.rb_font_large -> 1.2f
-                else -> 1f
-            }
-            Prefs.setFontScale(this, value)
-            applyTypography()
+        val selected = when {
+            rate < 0.9f -> R.id.opt_rate_slow
+            rate > 1.1f -> R.id.opt_rate_fast
+            else -> R.id.opt_rate_normal
         }
-
-        bindSettingChoices(
-            findViewById(R.id.rg_rate),
-            intArrayOf(R.id.rb_rate_slow, R.id.rb_rate_normal, R.id.rb_rate_fast),
-            arrayOf("慢速", "正常语速", "快速"),
-            intArrayOf(R.raw.prompt_rate_slow, R.raw.prompt_rate_normal, R.raw.prompt_rate_fast),
-        ) { checkedId ->
-            val value = when (checkedId) {
-                R.id.rb_rate_slow -> 0.8f
-                R.id.rb_rate_fast -> 1.25f
-                else -> 1f
-            }
-            Prefs.setSpeechRate(this, value)
-            player.setRate(value)
+        intArrayOf(R.id.opt_rate_slow, R.id.opt_rate_normal, R.id.opt_rate_fast)
+            .forEach { styleSegment(findViewById(it), it == selected, palette) }
+        val valueLabel = when (selected) {
+            R.id.opt_rate_slow -> "0.8×"
+            R.id.opt_rate_fast -> "1.25×"
+            else -> "1.0×"
         }
+        findViewById<TextView>(R.id.tv_rate_value).text = valueLabel
+    }
 
-        bindSettingChoices(
-            findViewById(R.id.rg_text_variant),
-            intArrayOf(R.id.rb_text_simplified, R.id.rb_text_traditional),
-            arrayOf("简体中文", "繁體中文"),
-            intArrayOf(R.raw.prompt_text_simplified, R.raw.prompt_text_traditional),
-        ) { checkedId ->
-            Prefs.setTraditional(this, checkedId == R.id.rb_text_traditional)
-            Lang.apply(window.decorView)
-            renderDaily()
-            renderPhrases()
-            renderHistory()
-        }
-
-        bindSettingChoices(
-            findViewById(R.id.rg_autoplay),
-            intArrayOf(R.id.rb_autoplay_on, R.id.rb_autoplay_off),
-            arrayOf("开启", "关闭"),
-            intArrayOf(R.raw.prompt_autoplay_on, R.raw.prompt_autoplay_off),
-        ) { checkedId ->
-            Prefs.setAutoPlay(this, checkedId == R.id.rb_autoplay_on)
-        }
-
-        bindSettingChoices(
-            findViewById(R.id.rg_vibration),
-            intArrayOf(R.id.rb_vibration_system, R.id.rb_vibration_off),
-            arrayOf("跟随系统", "关闭"),
-            intArrayOf(R.raw.prompt_vibration_system, R.raw.prompt_vibration_off),
-        ) { checkedId ->
-            Prefs.setVibration(this, checkedId == R.id.rb_vibration_system)
-        }
-
-        bindSettingChoices(
-            findViewById(R.id.rg_jyutping),
-            intArrayOf(R.id.rb_jyutping_show, R.id.rb_jyutping_hide),
-            arrayOf("显示", "隐藏"),
-            intArrayOf(R.raw.prompt_jyutping_show, R.raw.prompt_jyutping_hide),
-        ) { checkedId ->
-            Prefs.setShowJyutping(this, checkedId == R.id.rb_jyutping_show)
-            renderDaily()
-        }
-
-        bindSettingChoices(
-            findViewById(R.id.rg_direction),
-            intArrayOf(R.id.rb_dir_yue2zh, R.id.rb_dir_zh2yue, R.id.rb_dir_last),
-            arrayOf("粤语转普通话", "普通话转粤语", "记住上次选择"),
-            intArrayOf(R.raw.prompt_dir_yue2zh, R.raw.prompt_dir_zh2yue, R.raw.prompt_dir_last),
-        ) { checkedId ->
-            Prefs.setDefaultDirection(
-                this,
-                when (checkedId) {
-                    R.id.rb_dir_yue2zh -> "yue2zh"
-                    R.id.rb_dir_zh2yue -> "zh2yue"
-                    else -> "last"
-                },
+    private fun renderDirectionOptions() {
+        val palette = Theme.palette(this)
+        val value = Prefs.defaultDirection(this)
+        val map = mapOf(
+            R.id.opt_dir_yue2zh to "yue2zh",
+            R.id.opt_dir_zh2yue to "zh2yue",
+            R.id.opt_dir_last to "last",
+        )
+        map.forEach { (id, dir) ->
+            val tv = findViewById<TextView>(id)
+            val selected = value == dir
+            tv.setTextColor(if (selected) palette.accent else palette.text)
+            tv.typeface = if (selected) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+            tv.setCompoundDrawablesRelativeWithIntrinsicBounds(
+                0, 0, if (selected) R.drawable.ic_check_white else 0, 0
             )
+            tv.compoundDrawableTintList = ColorStateList.valueOf(palette.accent)
         }
     }
 
-    private fun bindSettingChoices(
-        group: RadioGroup,
-        buttonIds: IntArray,
-        labels: Array<String>,
-        prompts: IntArray,
-        onSelected: (Int) -> Unit,
-    ) {
-        var confirmedId = group.checkedRadioButtonId
-        buttonIds.forEachIndexed { index, id ->
-            val button = findViewById<RadioButton>(id)
-            button.contentDescription = "${labels[index]}。粤伴生活需两次点击，粤学模式点一次"
-            button.setOnClickListener {
-                if (confirmAction(button, labels[index], prompts[index])) {
-                    confirmedId = id
-                    onSelected(id)
-                } else {
-                    group.check(confirmedId)
-                }
+    private fun renderSwitchTints(palette: ThemePalette) {
+        val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
+        val thumbColors = intArrayOf(palette.accent, Color.WHITE)
+        // 高对比度下未选中轨道用浅灰，避免深灰像“已开启”
+        val offTrack = if (palette.highContrast) Color.parseColor("#BBBBBB") else palette.muted
+        val trackColors = intArrayOf(palette.accent, offTrack)
+        val thumbList = ColorStateList(states, thumbColors)
+        val trackList = ColorStateList(states, trackColors)
+        intArrayOf(
+            R.id.switch_contrast, R.id.switch_autoread, R.id.switch_vibrate, R.id.switch_jyutping
+        ).forEach {
+            val sw = findViewById<Switch>(it)
+            sw.thumbTintList = thumbList
+            sw.trackTintList = trackList
+        }
+    }
+
+    private fun refreshHomeRecordLabels() {
+        if (recording) return
+        findViewById<TextView>(R.id.btn_hold_yue).text = recordLabel(R.id.btn_hold_yue)
+        findViewById<TextView>(R.id.btn_hold_zh).text = recordLabel(R.id.btn_hold_zh)
+        findViewById<TextView>(R.id.tv_translation_hint).text = disp("按住开始录音，松开翻译并播放。")
+        findViewById<TextView>(R.id.tv_home_status).text =
+            disp("粤伴生活第一次轻点录音按钮听提示，第二次按住说话；粤学模式直接按住。")
+        val palette = Theme.palette(this)
+        findViewById<TextView>(R.id.tv_translation_hint).setTextColor(palette.muted)
+        findViewById<TextView>(R.id.tv_home_status).setTextColor(palette.muted)
+    }
+
+    private fun initSettings() {
+        bindingSettings = true
+        switchContrast.isChecked = Prefs.highContrast(this)
+        switchAutoread.isChecked = Prefs.autoPlay(this)
+        switchVibrate.isChecked = Prefs.vibration(this)
+        switchJyutping.isChecked = Prefs.showJyutping(this)
+        bindingSettings = false
+
+        bindAction(tabDisplay, "显示与朗读", R.raw.prompt_nav_profile) { selectProfileTab(0) }
+        bindAction(tabRecord, "录音与翻译", R.raw.prompt_nav_profile) { selectProfileTab(1) }
+
+        val fontOptions = listOf(
+            Triple(R.id.opt_font_small, 0.9f, "小字号"),
+            Triple(R.id.opt_font_normal, 1f, "标准字号"),
+            Triple(R.id.opt_font_large, 1.2f, "大字号"),
+        )
+        val fontPrompts = intArrayOf(R.raw.prompt_font_small, R.raw.prompt_font_normal, R.raw.prompt_font_large)
+        fontOptions.forEachIndexed { index, option ->
+            bindAction(findViewById(option.first), option.third, fontPrompts[index]) {
+                Prefs.setFontScale(this, option.second)
+                renderFontOptions()
+                applyTypography()
+                refreshProfilePreview()
             }
         }
+
+        bindAction(
+            findViewById(R.id.opt_script_simplified),
+            "简体中文",
+            R.raw.prompt_text_simplified,
+        ) {
+            Prefs.setScript(this, "simplified")
+            renderScriptOptions()
+            applyTheme()
+        }
+        bindAction(
+            findViewById(R.id.opt_script_traditional),
+            "繁體中文",
+            R.raw.prompt_text_traditional,
+        ) {
+            Prefs.setScript(this, "traditional")
+            renderScriptOptions()
+            applyTheme()
+        }
+
+        val rateOptions = listOf(
+            Triple(R.id.opt_rate_slow, 0.8f, "慢速"),
+            Triple(R.id.opt_rate_normal, 1f, "正常语速"),
+            Triple(R.id.opt_rate_fast, 1.25f, "快速"),
+        )
+        val ratePrompts = intArrayOf(R.raw.prompt_rate_slow, R.raw.prompt_rate_normal, R.raw.prompt_rate_fast)
+        rateOptions.forEachIndexed { index, option ->
+            bindAction(findViewById(option.first), option.third, ratePrompts[index]) {
+                Prefs.setSpeechRate(this, option.second)
+                player.speechRate = option.second
+                renderRateOptions()
+            }
+        }
+
+        switchAutoread.setOnClickListener {
+            val checked = switchAutoread.isChecked
+            if (confirmAction(
+                    switchAutoread,
+                    if (checked) "开启译文自动朗读" else "关闭译文自动朗读",
+                    if (checked) R.raw.prompt_autoplay_on else R.raw.prompt_autoplay_off,
+                )
+            ) {
+                Prefs.setAutoPlay(this, checked)
+            } else {
+                switchAutoread.isChecked = Prefs.autoPlay(this)
+            }
+        }
+        switchVibrate.setOnClickListener {
+            val checked = switchVibrate.isChecked
+            if (confirmAction(
+                    switchVibrate,
+                    if (checked) "录音振动跟随系统" else "关闭录音振动",
+                    if (checked) R.raw.prompt_vibration_system else R.raw.prompt_vibration_off,
+                )
+            ) {
+                Prefs.setVibration(this, checked)
+            } else {
+                switchVibrate.isChecked = Prefs.vibration(this)
+            }
+        }
+        switchJyutping.setOnClickListener {
+            val checked = switchJyutping.isChecked
+            if (confirmAction(
+                    switchJyutping,
+                    if (checked) "显示粤拼" else "隐藏粤拼",
+                    if (checked) R.raw.prompt_jyutping_show else R.raw.prompt_jyutping_hide,
+                )
+            ) {
+                Prefs.setShowJyutping(this, checked)
+                refreshProfilePreview()
+                if (daily != null) renderDaily()
+            } else {
+                switchJyutping.isChecked = Prefs.showJyutping(this)
+            }
+        }
+
+        val directionOptions = listOf(
+            Triple(R.id.opt_dir_yue2zh, "yue2zh", "粤语转普通话"),
+            Triple(R.id.opt_dir_zh2yue, "zh2yue", "普通话转粤语"),
+            Triple(R.id.opt_dir_last, "last", "记住上次选择"),
+        )
+        val directionPrompts = intArrayOf(R.raw.prompt_dir_yue2zh, R.raw.prompt_dir_zh2yue, R.raw.prompt_dir_last)
+        directionOptions.forEachIndexed { index, option ->
+            bindAction(findViewById(option.first), option.third, directionPrompts[index]) {
+                Prefs.setDefaultDirection(this, option.second)
+                renderDirectionOptions()
+            }
+        }
+
+        selectProfileTab(0)
+        refreshHomeRecordLabels()
     }
 
     private fun applyTypography() {
@@ -999,22 +1392,50 @@ class MainActivity : ModeActivity() {
         tvFaceSource.setTextSize(TypedValue.COMPLEX_UNIT_SP, 24f * scale)
         tvFaceTranslated.setTextSize(TypedValue.COMPLEX_UNIT_SP, 26f * scale)
         tvHomeTimer.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f * scale)
-        sceneTitles.forEach { it.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f * scale) }
+        findViewById<TextView>(R.id.tv_brand).setTextSize(TypedValue.COMPLEX_UNIT_SP, 24f * scale)
+        modeCivic.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f * scale)
+        modeLearn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f * scale)
+        findViewById<TextView>(R.id.btn_help).setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f * scale)
+        findViewById<TextView>(R.id.tv_translation_title).setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f * scale)
+        findViewById<TextView>(R.id.tv_translation_hint).setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f * scale)
+        switchFace.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f * scale)
+        tvHomeStatus.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f * scale)
+        intArrayOf(R.id.tv_direction_yue, R.id.tv_direction_zh).forEach {
+            findViewById<TextView>(it).setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f * scale)
+        }
+        intArrayOf(R.id.tv_direction_yue_hint, R.id.tv_direction_zh_hint).forEach {
+            findViewById<TextView>(it).setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f * scale)
+        }
+        intArrayOf(R.id.btn_hold_yue, R.id.btn_hold_zh).forEach {
+            findViewById<TextView>(it).setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f * scale)
+        }
+        findViewById<TextView>(R.id.tv_life_title).setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f * scale)
+        // 底部标签随字号放大，但设上限，避免放大系统字体后挤成两行被截断
+        val navLabelSize = minOf(11f * scale, 12.5f)
+        intArrayOf(R.id.label_home, R.id.label_phrases, R.id.label_history, R.id.label_profile)
+            .forEach { findViewById<TextView>(it).setTextSize(TypedValue.COMPLEX_UNIT_SP, navLabelSize) }
+        sceneTitles.forEach { it.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f * scale) }
+        // 「我的」页预览与标题随字号变化
+        profileTvBrand.setTextSize(TypedValue.COMPLEX_UNIT_SP, 24f * scale)
+        profileModeCivic.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f * scale)
+        profileModeLearn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f * scale)
+        findViewById<TextView>(R.id.profile_header_title).setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f * scale)
+        tabTextDisplay.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f * scale)
+        tabTextRecord.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f * scale)
+        refreshProfilePreview()
         renderDaily()
         renderPhrases()
         renderHistory()
     }
 
     private fun applyTheme() {
-        val contrast = Prefs.highContrast(this)
-        findViewById<View>(R.id.main_root).setBackgroundColor(
-            if (contrast) Color.WHITE else getColor(R.color.app_background)
-        )
-        findViewById<View>(R.id.bottom_nav).setBackgroundColor(
-            if (contrast) Color.WHITE else getColor(R.color.app_surface)
-        )
-        val strong = if (contrast) Color.BLACK else getColor(R.color.app_text)
-        val muted = if (contrast) Color.parseColor("#222222") else getColor(R.color.app_muted)
+        val palette = Theme.palette(this)
+        findViewById<View>(R.id.main_root).setBackgroundColor(palette.background)
+        findViewById<View>(R.id.bottom_nav).setBackgroundColor(palette.surface)
+        val strong = palette.text
+        val muted = palette.muted
+        val accent = palette.accent
+
         tvSource.setTextColor(muted)
         tvFaceSource.setTextColor(muted)
         tvTranslated.setTextColor(strong)
@@ -1022,13 +1443,42 @@ class MainActivity : ModeActivity() {
         tvHomeStatus.setTextColor(muted)
         tvPlayStatus.setTextColor(muted)
         tvLatency.setTextColor(muted)
-        tvHomeTimer.setTextColor(if (contrast) Color.BLACK else getColor(R.color.app_primary))
+
+        // 首页标题 / 方向文案随主题与繁简即时刷新
+        findViewById<TextView>(R.id.tv_brand).apply { text = disp("咩都通"); setTextColor(palette.title) }
+        findViewById<TextView>(R.id.tv_translation_title).apply { text = disp("语音翻译"); setTextColor(palette.title) }
+        findViewById<TextView>(R.id.tv_direction_yue).apply { text = disp("粤语 → 普通话"); setTextColor(strong) }
+        findViewById<TextView>(R.id.tv_direction_zh).apply { text = disp("普通话 → 粤语"); setTextColor(strong) }
+        findViewById<TextView>(R.id.tv_direction_yue_hint).apply { text = disp("我讲粤语，你听普通话"); setTextColor(muted) }
+        findViewById<TextView>(R.id.tv_direction_zh_hint).apply { text = disp("你讲普通话，我听粤语"); setTextColor(muted) }
+        findViewById<TextView>(R.id.tv_life_title).apply { text = disp("生活帮手"); setTextColor(palette.title) }
+        findViewById<TextView>(R.id.btn_help).text = disp("需要帮助")
+        switchFace.text = disp("面对面")
+        switchFace.setTextColor(muted)
+        findViewById<TextView>(R.id.btn_more).apply {
+            text = disp("需要选择已有录音或输入文字？点这里")
+            setTextColor(accent)
+        }
+        // 场景卡标题在展示层做繁简转换，原始数据不动
+        sceneTitles.forEach { it.text = disp(it.text.toString()); it.setTextColor(strong) }
+
+        if (!recording) {
+            intArrayOf(R.id.btn_hold_yue, R.id.btn_hold_zh).forEach {
+                findViewById<Button>(it).apply {
+                    setTextColor(strong)
+                    compoundDrawableTintList = ColorStateList.valueOf(accent)
+                }
+            }
+            refreshHomeRecordLabels()
+        }
+        tvHomeTimer.setTextColor(accent)
         tvHistoryEmpty.setTextColor(muted)
-        tvDailyYue.setTextColor(strong)
-        tvDailyMandarin.setTextColor(muted)
-        tvDailyScene.setTextColor(strong)
         if (daily != null) renderDaily()
+        renderPhrases()
+        renderHistory()
+        renderProfile()
         showPage(currentPage)
+        updatePlaybackUi()
         applyMode()
     }
 
@@ -1040,6 +1490,14 @@ class MainActivity : ModeActivity() {
 
     override fun onResume() {
         super.onResume()
+        // 在生活帮手场景页切换过模式后，回到首页立即同步品牌主题与场景区。
+        val savedMode = Prefs.mode(this)
+        if (savedMode != homeMode) {
+            homeMode = savedMode
+            applyMode()
+            applyTheme()
+            refreshProfilePreview()
+        }
         if (homeMode == "learn" && ::tvDailyYue.isInitialized) renderDaily()
     }
 

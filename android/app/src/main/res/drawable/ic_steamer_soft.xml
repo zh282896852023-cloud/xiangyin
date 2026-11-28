@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 低对比度蒸笼装饰：仅放在页面眉题右侧，不覆盖标题与按钮 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="76dp"
+    android:height="50dp"
+    android:viewportWidth="120"
+    android:viewportHeight="80">
+    <path
+        android:strokeColor="@color/paper_divider"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:fillColor="@android:color/transparent"
+        android:pathData="M52,18 C48,12 56,8 52,2 M68,20 C72,14 64,10 68,4 M60,14 C56,10 64,6 60,0" />
+    <path
+        android:fillColor="@color/paper_divider"
+        android:pathData="M24,36 Q60,28 96,36 L96,56 Q60,64 24,56 Z" />
+    <path
+        android:fillColor="@color/paper_border"
+        android:pathData="M20,34 Q60,24 100,34 L100,38 Q60,28 20,38 Z" />
+    <path
+        android:strokeColor="@color/paper_border"
+        android:strokeWidth="1.4"
+        android:fillColor="@android:color/transparent"
+        android:pathData="M26,44 Q60,40 94,44 M26,50 Q60,46 94,50" />
+    <path
+        android:fillColor="@color/paper_border"
+        android:pathData="M30,56 Q60,62 90,56 L90,60 Q60,66 30,60 Z" />
+</vector>

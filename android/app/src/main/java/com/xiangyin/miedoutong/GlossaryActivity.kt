@@ -22,12 +22,16 @@ class GlossaryActivity : ModeActivity() {
         player.speechRate = Prefs.speechRate(this)
 
         bindAction(findViewById(R.id.btn_back), "返回", R.raw.prompt_back) { finish() }
-        findViewById<TextView>(R.id.tv_scene_title).text = "粤语梗百科"
-        findViewById<TextView>(R.id.tv_scene_subtitle).text =
-            "学会意思，也要看场合、看对象。首批 7 条文字与粤拼待成员 4 校对。"
+        PageChrome.bindHeader(
+            this,
+            "粤学",
+            "粤语梗百科",
+            "学会意思，也要看场合、看对象。首批 7 条文字与粤拼待成员 4 校对。",
+        )
         status = findViewById(R.id.tv_scene_status)
         status.text = "全部词条可离线查看，点「播放粤语」听发音。"
         renderEntries()
+        PageChrome.applyTextPreferences(this, findViewById(android.R.id.content))
     }
 
     private fun renderEntries() {

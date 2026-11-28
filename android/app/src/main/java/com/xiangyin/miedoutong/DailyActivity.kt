@@ -153,6 +153,8 @@ class DailyActivity : ModeActivity() {
         questionIndex = index
         val question = quizQueue[index]
         currentQuestion = question
+        tvYue.text = question.cantonese
+        tvJyutping.text = question.jyutping
         challengeStarted = true
         listened = false
         answered = false

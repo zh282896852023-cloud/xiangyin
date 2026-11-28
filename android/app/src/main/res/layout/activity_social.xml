@@ -64,7 +64,6 @@
                     android:maxLength="600"
                     android:minHeight="96dp"
                     android:padding="10dp"
-                    android:text="你现在方便说话吗？"
                     android:textColor="@color/app_text"
                     android:textColorHint="@color/app_muted"
                     android:textSize="19sp" />

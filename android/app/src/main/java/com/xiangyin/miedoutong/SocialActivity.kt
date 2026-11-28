@@ -11,7 +11,6 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.os.SystemClock
 import android.util.TypedValue
 import android.view.MotionEvent
 import android.view.View
@@ -43,7 +42,6 @@ class SocialActivity : ModeActivity() {
     private var recording = false
     private var tapMode = false
     private var busy = false
-    private var pressStartedAt = 0L
     private var remainingSeconds = 30
 
     private val tick = object : Runnable {
@@ -237,7 +235,7 @@ class SocialActivity : ModeActivity() {
                             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQUEST_MIC)
                             return@setOnTouchListener true
                         }
-                        if (startRecording()) pressStartedAt = SystemClock.elapsedRealtime()
+                        startRecording()
                     }
                     true
                 }
@@ -247,14 +245,7 @@ class SocialActivity : ModeActivity() {
                         waitingHint = false
                         confirmAction(view, label, R.raw.prompt_hold_zh, showButtonConfirmation = false)
                     } else if (recording) {
-                        if (tapMode) {
-                            stopAndProcess()
-                        } else if (SystemClock.elapsedRealtime() - pressStartedAt < TAP_MODE_THRESHOLD_MS) {
-                            tapMode = true
-                            status.text = "正在听……再点一下录音按钮结束。"
-                        } else {
-                            stopAndProcess()
-                        }
+                        stopAndProcess()
                     }
                     true
                 }
@@ -282,6 +273,8 @@ class SocialActivity : ModeActivity() {
 
     @Suppress("DEPRECATION")
     private fun startRecording(): Boolean {
+        stopPromptAudio()
+        player.stop()
         val file = File(cacheDir, "social_${System.currentTimeMillis()}.m4a")
         return try {
             val recorder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) MediaRecorder(this) else MediaRecorder()
@@ -447,6 +440,5 @@ class SocialActivity : ModeActivity() {
     companion object {
         private const val REQUEST_MIC = 4001
         private const val MAX_RECORD_MS = 30_000L
-        private const val TAP_MODE_THRESHOLD_MS = 450L
     }
 }

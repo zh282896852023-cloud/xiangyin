@@ -16,6 +16,7 @@ class HelpCenterActivity : ModeActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_help_center)
+        BackButton.bind(this, BackButton.Destination.HOME)
         bindAction(findViewById(R.id.btn_back), "返回首页", R.raw.prompt_back) { finish() }
 
         val container = findViewById<LinearLayout>(R.id.help_list)

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 相册线描图标：砖红色，用于「从相册选」 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="@color/paper_accent"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="1.8"
+        android:pathData="M4,5.5 H20 V18.5 H4 Z" />
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="@color/paper_accent"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="1.8"
+        android:pathData="M5.5,16.8 L10,11.6 L13.4,15 L15.9,12.4 L18.8,16.2" />
+    <path
+        android:fillColor="@color/paper_accent"
+        android:pathData="M15.2,7.4 A1.6,1.6 0 1 0 15.2,10.6 A1.6,1.6 0 1 0 15.2,7.4 Z" />
+</vector>

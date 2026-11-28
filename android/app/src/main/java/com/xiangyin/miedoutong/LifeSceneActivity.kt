@@ -2,10 +2,10 @@ package com.xiangyin.miedoutong
 
 import android.app.Activity
 import android.content.Intent
-import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Bundle
 import android.util.TypedValue
+import android.view.Gravity
 import android.view.View
 import android.widget.Button
 import android.widget.LinearLayout
@@ -17,33 +17,41 @@ class LifeSceneActivity : ModeActivity() {
     private lateinit var container: LinearLayout
     private lateinit var status: TextView
     private val player = AudioPlayer()
-    private var scale = 1f
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_life_scene)
         container = findViewById(R.id.scene_content)
         status = findViewById(R.id.tv_scene_status)
-        scale = Prefs.fontScale(this)
         player.speechRate = Prefs.speechRate(this)
         bindAction(findViewById(R.id.btn_back), "返回首页", R.raw.prompt_back) { finish() }
 
-        val title = findViewById<TextView>(R.id.tv_scene_title)
-        val subtitle = findViewById<TextView>(R.id.tv_scene_subtitle)
         when (intent.getStringExtra(EXTRA_SCENE)) {
             SCENE_HOSPITAL -> {
-                title.text = "医院沟通"
-                subtitle.text = "只用于就医沟通，不做诊断或用药建议。药名、剂量和否定词请按原话核对。"
+                PageChrome.bindHeader(
+                    this,
+                    "就医",
+                    "医院沟通",
+                    "只用于就医沟通，不做诊断或用药建议。药名、剂量和否定词请按原话核对。",
+                )
                 renderHospital()
             }
             SCENE_SHOPPING -> {
-                title.text = "买菜购物"
-                subtitle.text = "点大按钮直接播普通话，也可以听粤语。金额、斤和公斤请以画面文字为准。"
+                PageChrome.bindHeader(
+                    this,
+                    "买菜",
+                    "买菜购物",
+                    "点大按钮直接播普通话，也可以听粤语。金额、斤和公斤请以画面文字为准。",
+                )
                 renderShopping()
             }
             SCENE_TRAVEL -> {
-                title.text = "出行问路"
-                subtitle.text = "点一句立即播放普通话；对方回答时，可用下方双向翻译。"
+                PageChrome.bindHeader(
+                    this,
+                    "出行",
+                    "出行问路",
+                    "点一句立即播放普通话；对方回答时，可用下方双向翻译。",
+                )
                 renderTravel()
             }
             else -> {
@@ -51,70 +59,90 @@ class LifeSceneActivity : ModeActivity() {
                 return
             }
         }
+
+        PageChrome.applyTextPreferences(this, findViewById(android.R.id.content))
     }
 
     private fun renderHospital() {
+        addSectionTitle("选择沟通方式")
+
         val symptoms = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             visibility = View.GONE
         }
-        addButton(container, "我哪里不舒服") {
+        val expressive = addPaperCard()
+        addCardHeader(expressive, "表达不适", "就医沟通")
+        addPrimaryButton(expressive, "我哪里不舒服") {
             symptoms.visibility = if (symptoms.visibility == View.VISIBLE) View.GONE else View.VISIBLE
             status.text = "点一个症状，立即用普通话告诉医生。"
         }
-        container.addView(symptoms, contentParams())
+        expressive.addView(symptoms, lp(top = 8))
         LocalContent.symptoms.forEach { symptom ->
-            addButton(symptoms, symptom.label, secondary = true) {
+            addSecondaryButton(symptoms, symptom.label) {
                 playLocal(symptom.audio, symptom.sentence)
             }
         }
-        addButton(container, "听医生讲（普通话 → 粤语）") {
+
+        val listenDoctor = addPaperCard()
+        addCardHeader(listenDoctor, "听医生讲", "普通话 → 粤语")
+        addPrimaryButton(listenDoctor, "听医生讲（普通话 → 粤语）") {
             openConversation("zh2yue", "听医生讲")
         }
-        addButton(container, "我想告诉医生（粤语 → 普通话）") {
+
+        val tellDoctor = addPaperCard()
+        addCardHeader(tellDoctor, "告诉医生", "粤语 → 普通话")
+        addPrimaryButton(tellDoctor, "我想告诉医生（粤语 → 普通话）") {
             openConversation("yue2zh", "我想告诉医生")
         }
-        addText(
-            container,
-            "翻译页会保留原话和译文供双方核对。这里不解释病情，不修改药名、剂量或否定词。",
-            14,
-        )
+
+        addNote("翻译页会保留原话和译文供双方核对。这里不解释病情，不修改药名、剂量或否定词。")
     }
 
     private fun renderShopping() {
-        LocalContent.shopping.forEach { phrase ->
-            val card = addCard()
-            addButton(card, phrase.title) {
+        LocalContent.shopping.take(3).forEachIndexed { index, phrase ->
+            val card = addPaperCard()
+            addCardHeader(card, "买菜购物 · ${phrase.title}", "常用语")
+            addBody(card, "普通话：${phrase.mandarin}")
+            addBody(card, "粤语：${phrase.cantonese}")
+            addPrimaryButton(card, phrase.title) {
                 playLocal(phrase.mandarinAudio, phrase.mandarin)
             }
-            addText(card, "普通话：${phrase.mandarin}", 16)
-            addText(card, "粤语：${phrase.cantonese}", 16)
-            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            card.addView(row, contentParams())
-            addButton(row, "听普通话", secondary = true, weight = 1f) {
-                playLocal(phrase.mandarinAudio, phrase.mandarin)
-            }
-            addButton(row, "听粤语", secondary = true, weight = 1f) {
-                playLocal(phrase.cantoneseAudio, phrase.cantonese)
+            if (index < 2) {
+                addDashedDivider(card)
+                val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                card.addView(row, lp(top = 2))
+                addSecondaryButton(row, "听普通话", weight = 1f, fillHeight = true) {
+                    playLocal(phrase.mandarinAudio, phrase.mandarin)
+                }
+                addSecondaryButton(row, "听粤语", weight = 1f, start = 8, fillHeight = true) {
+                    playLocal(phrase.cantoneseAudio, phrase.cantonese)
+                }
             }
         }
     }
 
     private fun renderTravel() {
-        LocalContent.travel.forEachIndexed { index, phrase ->
-            when (index) {
-                0 -> addText(container, "说目的地", 18, bold = true)
-                1 -> addText(container, "问公交、地铁和下车地点", 18, bold = true)
-                4 -> addText(container, "找附近地点", 18, bold = true)
-            }
-            val card = addCard()
-            addButton(card, phrase.title) {
-                playLocal(phrase.audio, phrase.sentence)
-            }
-            addText(card, phrase.sentence, 17)
+        val phrases = LocalContent.travel
+        addSectionTitle("说目的地")
+        addTravelCard("目的地", phrases[0])
+
+        addSectionTitle("问公交、地铁和下车地点")
+        val labels = listOf("公交路线", "地铁入口", "下车地点")
+        for (index in 1..3) {
+            addTravelCard(labels[index - 1], phrases[index])
         }
-        addButton(container, "对方回答：按住听普通话，播粤语") {
+
+        addSecondaryButton(container, "对方回答：按住听普通话，播粤语") {
             openConversation("zh2yue", "对方回答")
+        }
+    }
+
+    private fun addTravelCard(label: String, phrase: TravelPhrase) {
+        val card = addPaperCard()
+        addCardHeader(card, label, "出行问路")
+        addBody(card, phrase.sentence)
+        addPrimaryButton(card, phrase.title, R.drawable.ic_speaker_white) {
+            playLocal(phrase.audio, phrase.sentence)
         }
     }
 
@@ -136,50 +164,151 @@ class LifeSceneActivity : ModeActivity() {
         )
     }
 
-    private fun addCard(): LinearLayout {
+    private fun addSectionTitle(text: String) {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val marker = View(this).apply { setBackgroundColor(getColor(R.color.paper_accent)) }
+        row.addView(marker, LinearLayout.LayoutParams(dp(4), dp(18)).apply { marginEnd = dp(8) })
+        row.addView(
+            TextView(this).apply {
+                this.text = text
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 19f)
+                setTextColor(getColor(R.color.paper_title))
+                typeface = Typeface.DEFAULT_BOLD
+            },
+            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
+        )
+        container.addView(row, lp(top = 18, bottom = 10))
+    }
+
+    private fun addPaperCard(): LinearLayout {
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundResource(R.drawable.bg_card)
-            setPadding(dp(14), dp(14), dp(14), dp(14))
+            background = getDrawable(R.drawable.bg_paper_card)
+            elevation = dp(1).toFloat()
+            setPadding(dp(16), dp(16), dp(16), dp(16))
         }
-        container.addView(card, contentParams())
+        container.addView(card, lp(bottom = 14))
         return card
     }
 
-    private fun addText(parent: LinearLayout, text: String, size: Int, bold: Boolean = false) {
-        val view = TextView(this).apply {
-            this.text = text
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, size * scale)
-            setTextColor(getColor(R.color.app_text))
-            if (bold) typeface = Typeface.DEFAULT_BOLD
+    private fun addCardHeader(card: LinearLayout, label: String, tag: String) {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
         }
-        parent.addView(view, contentParams())
+        row.addView(
+            TextView(this).apply {
+                text = label
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+                setTextColor(getColor(R.color.paper_title))
+                typeface = Typeface.DEFAULT_BOLD
+            },
+            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
+        )
+        row.addView(
+            TextView(this).apply {
+                text = tag
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+                setTextColor(getColor(R.color.paper_accent))
+                background = getDrawable(R.drawable.bg_paper_tag)
+                setPadding(dp(8), dp(3), dp(8), dp(3))
+            },
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply { marginStart = dp(8) },
+        )
+        card.addView(row, lp(bottom = 4))
     }
 
-    private fun addButton(
+    private fun addBody(card: LinearLayout, text: String) {
+        card.addView(
+            TextView(this).apply {
+                this.text = text
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
+                setTextColor(getColor(R.color.paper_text))
+                setLineSpacing(dp(3).toFloat(), 1f)
+            },
+            lp(top = 8, bottom = 2),
+        )
+    }
+
+    private fun addNote(text: String) {
+        container.addView(
+            TextView(this).apply {
+                this.text = text
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                setTextColor(getColor(R.color.paper_muted))
+                setLineSpacing(dp(4).toFloat(), 1f)
+            },
+            lp(top = 6, bottom = 8),
+        )
+    }
+
+    private fun addPrimaryButton(
         parent: LinearLayout,
         text: String,
-        secondary: Boolean = false,
-        weight: Float = 0f,
+        iconRes: Int? = null,
         action: () -> Unit,
     ) {
         val button = Button(this).apply {
             this.text = text
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, (if (secondary) 16f else 20f) * scale)
-            setTextColor(if (secondary) getColor(R.color.app_primary) else Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+            setTextColor(getColor(R.color.paper_white))
             typeface = Typeface.DEFAULT_BOLD
-            setBackgroundResource(if (secondary) R.drawable.bg_button_secondary else R.drawable.bg_button_primary)
-            minHeight = dp(if (secondary) 50 else 64)
+            background = getDrawable(R.drawable.bg_paper_primary)
+            minHeight = dp(56)
+            minWidth = 0
             isAllCaps = false
+            gravity = Gravity.CENTER
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            stateListAnimator = null
+            if (iconRes != null) {
+                setCompoundDrawablesWithIntrinsicBounds(iconRes, 0, 0, 0)
+                compoundDrawablePadding = dp(8)
+            }
+        }
+        bindAction(button, text, promptFor(text)) { action() }
+        parent.addView(button, lp(top = 12, bottom = 2))
+    }
+
+    private fun addSecondaryButton(
+        parent: LinearLayout,
+        text: String,
+        weight: Float = 0f,
+        start: Int = 0,
+        fillHeight: Boolean = false,
+        action: () -> Unit,
+    ) {
+        val button = Button(this).apply {
+            this.text = text
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+            setTextColor(getColor(R.color.paper_accent))
+            typeface = Typeface.DEFAULT_BOLD
+            background = getDrawable(R.drawable.bg_paper_secondary)
+            minHeight = dp(50)
+            minWidth = 0
+            isAllCaps = false
+            gravity = Gravity.CENTER
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            stateListAnimator = null
         }
         bindAction(button, text, promptFor(text)) { action() }
         val params = if (weight > 0f) {
-            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, weight)
+            lp(
+                width = 0,
+                height = if (fillHeight) LinearLayout.LayoutParams.MATCH_PARENT
+                else LinearLayout.LayoutParams.WRAP_CONTENT,
+                weight = weight,
+                start = start,
+                bottom = 2,
+            )
         } else {
-            contentParams()
+            lp(start = start, bottom = 2)
         }
-        params.bottomMargin = dp(10)
-        if (weight > 0f) params.marginEnd = dp(6)
         parent.addView(button, params)
     }
 
@@ -211,10 +340,28 @@ class LifeSceneActivity : ModeActivity() {
         else -> R.raw.prompt_play_yue
     }
 
-    private fun contentParams() = LinearLayout.LayoutParams(
-        LinearLayout.LayoutParams.MATCH_PARENT,
-        LinearLayout.LayoutParams.WRAP_CONTENT,
-    ).apply { bottomMargin = dp(10) }
+    private fun addDashedDivider(card: LinearLayout) {
+        val divider = View(this).apply {
+            background = getDrawable(R.drawable.bg_paper_dashed)
+            setLayerType(View.LAYER_TYPE_SOFTWARE, null)
+        }
+        card.addView(divider, lp(height = dp(2), top = 14, bottom = 10))
+    }
+
+    private fun lp(
+        width: Int = LinearLayout.LayoutParams.MATCH_PARENT,
+        height: Int = LinearLayout.LayoutParams.WRAP_CONTENT,
+        weight: Float = 0f,
+        start: Int = 0,
+        top: Int = 0,
+        end: Int = 0,
+        bottom: Int = 0,
+    ): LinearLayout.LayoutParams = LinearLayout.LayoutParams(width, height, weight).apply {
+        marginStart = dp(start)
+        topMargin = dp(top)
+        marginEnd = dp(end)
+        bottomMargin = dp(bottom)
+    }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
