@@ -163,7 +163,7 @@ document.addEventListener("DOMContentLoaded", () => {
         voicePlayingButton = null;
     });
 
-    for (const button of document.querySelectorAll(".voice-button")) {
+    function bindVoiceButton(button) {
         button.addEventListener("click", async () => {
             const lang = button.dataset.lang;
             const text = button.dataset.text;
@@ -206,6 +206,7 @@ document.addEventListener("DOMContentLoaded", () => {
             }
         });
     }
+    for (const button of document.querySelectorAll(".voice-button")) bindVoiceButton(button);
 
     showBigCantonese.addEventListener("click", () => {
         openBigCard([
@@ -1153,14 +1154,19 @@ prepareMemo("mandarin", data.asr_text);
             zh.className = "travel-item-zh";
             zh.textContent = item.zh;
             body.append(tag, yue, zh);
-            const play = document.createElement("button");
-            play.type = "button";
-            play.className = "voice-button";
-            play.dataset.lang = "yue";
-            play.dataset.text = item.yue;
-            play.textContent = "听粤语";
-            play.addEventListener("click", () => speakText(item.yue, "yue", play));
-            li.append(body, play);
+            const actions = document.createElement("div");
+            actions.className = "travel-actions";
+            for (const [lang, text, label, primary] of [["yue", item.yue, "听粤语", true], ["zh", item.zh, "听普通话", false]]) {
+                const play = document.createElement("button");
+                play.type = "button";
+                play.className = primary ? "voice-button primary-voice" : "voice-button";
+                play.dataset.lang = lang;
+                play.dataset.text = text;
+                play.textContent = label;
+                bindVoiceButton(play);
+                actions.append(play);
+            }
+            li.append(body, actions);
             list.append(li);
         }
     })();

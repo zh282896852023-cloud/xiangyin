@@ -1679,7 +1679,8 @@ html[data-mode="learning"] #view-chat > .hero .scene-hero-art { display: flex; }
 .travel-item-tag { margin-bottom: 4px; color: var(--primary); font-size: calc(12px * var(--fs)); font-weight: 700; }
 .travel-item-yue { font: bold calc(19px * var(--fs))/1.4 "Songti SC", SimSun, serif; }
 .travel-item-zh { margin-top: 2px; color: var(--muted); font-size: calc(13px * var(--fs)); }
-.travel-item .voice-button { flex: 0 0 auto; min-width: 118px; }
+.travel-actions { display: flex; flex: 0 0 auto; gap: 8px; }
+.travel-item .voice-button { flex: 0 0 auto; min-width: 104px; }
 
 /* 需要帮助 */
 .help-card { position: relative; overflow: hidden; min-height: 320px; padding: 24px 28px; border: 0; background: linear-gradient(140deg, #2c7461, #1b4a3e); color: #fff; }
@@ -1743,7 +1744,8 @@ html[data-mode="learning"] #view-chat > .hero .scene-hero-art { display: flex; }
     .phrase-actions { flex-wrap: wrap; }
     .panel-actions .primary-button { flex: 1 1 100%; }
     .travel-item { flex-wrap: wrap; }
-    .travel-item .voice-button { width: 100%; }
+    .travel-actions { width: 100%; flex-wrap: wrap; }
+    .travel-item .voice-button { width: 100%; flex: 1 1 100%; }
     .notice-play-row { flex-wrap: wrap; }
     .page-bar { font-size: calc(12px * var(--fs)); }
 }
