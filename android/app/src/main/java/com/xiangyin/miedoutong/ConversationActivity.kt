@@ -76,6 +76,7 @@ class ConversationActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_conversation)
+        BackButton.bind(this, BackButton.Destination.UP)
 
         bindViews()
         player.speechRate = Prefs.speechRate(this)

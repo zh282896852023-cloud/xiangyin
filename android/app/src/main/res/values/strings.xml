@@ -12,7 +12,7 @@
     <string name="entry_help">求助卡</string>
     <string name="entry_help_sub">请帮帮我、我迷路了、帮我联系家人</string>
     <string name="offline_note">常用语音频已放进安装包，求助卡是本地大字；飞行模式下也能用。</string>
-    <string name="back_home">← 返回首页</string>
+    <string name="back_home">返回首页</string>
     <string name="phrases_note">点按钮播放对应语言，音频已打包在安装包内。</string>
     <string name="play_mandarin">听普通话</string>
     <string name="play_cantonese">听粤语</string>

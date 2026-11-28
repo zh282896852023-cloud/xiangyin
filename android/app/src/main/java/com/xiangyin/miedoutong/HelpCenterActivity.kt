@@ -16,6 +16,7 @@ class HelpCenterActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_help_center)
+        BackButton.bind(this, BackButton.Destination.HOME)
         findViewById<View>(R.id.btn_back).setOnClickListener { finish() }
 
         val container = findViewById<LinearLayout>(R.id.help_list)

@@ -28,6 +28,10 @@ class HelpCardActivity : Activity() {
         }
 
         setContentView(R.layout.activity_help_card)
+        BackButton.bind(
+            this,
+            if (urgent != null) BackButton.Destination.UP else BackButton.Destination.HOME,
+        )
         val scale = Prefs.fontScale(this)
         val contrast = Prefs.highContrast(this)
         player.speechRate = Prefs.speechRate(this)

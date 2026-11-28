@@ -33,6 +33,8 @@ object PageChrome {
 
         activity.findViewById<TextView>(R.id.tv_scene_title).text = display(activity, title)
         activity.findViewById<TextView>(R.id.tv_scene_subtitle).text = display(activity, subtitle)
+        activity.findViewById<TextView>(R.id.tv_back_label)
+            .setTextColor(activity.getColor(R.color.paper_accent))
         refreshHeader(activity, section)
     }
 
@@ -48,6 +50,8 @@ object PageChrome {
         styleTab(activity, activity.findViewById(R.id.mode_learn), !civic)
         activity.findViewById<TextView>(R.id.tv_scene_eyebrow).text =
             display(activity, (if (civic) "粤伴生活 · " else "粤学模式 · ") + section)
+        // 模式切换后立即换成对应模式的返回图标，标题与按钮位置不变。
+        BackButton.bind(activity, BackButton.Destination.HOME)
     }
 
     private fun styleTab(activity: Activity, tab: TextView, selected: Boolean) {
