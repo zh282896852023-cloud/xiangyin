@@ -23,26 +23,20 @@
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
-            <FrameLayout
+            <ImageView
                 android:id="@+id/brand_mark"
-                android:layout_width="36dp"
-                android:layout_height="36dp"
-                android:background="@drawable/bg_brand_tile">
-
-                <ImageView
-                    android:layout_width="22dp"
-                    android:layout_height="22dp"
-                    android:layout_gravity="center"
-                    android:contentDescription="@null"
-                    android:importantForAccessibility="no"
-                    android:src="@drawable/ic_brand_steamer" />
-            </FrameLayout>
+                android:layout_width="34dp"
+                android:layout_height="24dp"
+                android:adjustViewBounds="true"
+                android:contentDescription="@null"
+                android:importantForAccessibility="no"
+                android:src="@drawable/logo_miedutong_sheep_online" />
 
             <TextView
                 android:id="@+id/tv_brand"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="9dp"
+                android:layout_marginStart="7dp"
                 android:layout_weight="1"
                 android:fontFamily="serif"
                 android:maxLines="1"

@@ -1931,7 +1931,6 @@ class MainActivity : ModeActivity() {
         findViewById<View>(R.id.main_root).setBackgroundColor(palette.background)
         findViewById<View>(R.id.bottom_nav).setBackgroundColor(palette.surface)
         appHeader.setBackgroundColor(palette.surface)
-        brandMark.backgroundTintList = ColorStateList.valueOf(palette.accent)
         findViewById<View>(R.id.header_divider).setBackgroundColor(palette.divider)
         window.statusBarColor = palette.surface
         var uiFlags = window.decorView.systemUiVisibility or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
