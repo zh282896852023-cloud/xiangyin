@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_text_title">顯示文字</string>
+    <string name="settings_text_simplified">簡體中文</string>
+    <string name="settings_text_traditional">繁體中文</string>
+    <string name="settings_autoplay_title">譯文自動朗讀</string>
+    <string name="settings_on">開啟</string>
+    <string name="settings_off">關閉</string>
+    <string name="settings_vibration_title">錄音振動提醒</string>
+    <string name="settings_vibration_system">跟隨系統</string>
+    <string name="settings_jyutping_title">粵語拼音（粵拼）</string>
+    <string name="settings_jyutping_show">顯示</string>
+    <string name="settings_jyutping_hide">隱藏</string>
+    <string name="settings_direction_title">預設翻譯方向</string>
+    <string name="settings_direction_yue2zh">粵語轉普通話</string>
+    <string name="settings_direction_zh2yue">普通話轉粵語</string>
+    <string name="settings_direction_last">記住上次選擇</string>
+</resources>

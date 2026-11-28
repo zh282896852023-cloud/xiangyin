@@ -11,13 +11,13 @@ import android.widget.LinearLayout
 import android.widget.TextView
 
 /** 六项固定求助语，点击后全屏展示并播放本地普通话。 */
-class HelpCenterActivity : Activity() {
+class HelpCenterActivity : ModeActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_help_center)
         BackButton.bind(this, BackButton.Destination.HOME)
-        findViewById<View>(R.id.btn_back).setOnClickListener { finish() }
+        bindAction(findViewById(R.id.btn_back), "返回首页", R.raw.prompt_back) { finish() }
 
         val container = findViewById<LinearLayout>(R.id.help_list)
         val scale = Prefs.fontScale(this)
@@ -31,12 +31,20 @@ class HelpCenterActivity : Activity() {
                 setBackgroundResource(R.drawable.bg_button_primary)
                 minHeight = (76 * resources.displayMetrics.density).toInt()
                 isAllCaps = false
-                setOnClickListener {
-                    startActivity(
-                        Intent(this@HelpCenterActivity, HelpCardActivity::class.java)
-                            .putExtra(HelpCardActivity.EXTRA_URGENT_INDEX, index)
-                    )
-                }
+            }
+            val prompt = when (index) {
+                0 -> R.raw.prompt_help
+                1 -> R.raw.prompt_help_lost
+                2 -> R.raw.prompt_help_unwell
+                3 -> R.raw.prompt_help_family_lost
+                4 -> R.raw.prompt_help_bus
+                else -> R.raw.prompt_help_contact
+            }
+            bindAction(button, help.title, prompt) {
+                startActivity(
+                    Intent(this@HelpCenterActivity, HelpCardActivity::class.java)
+                        .putExtra(HelpCardActivity.EXTRA_URGENT_INDEX, index)
+                )
             }
             val params = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,

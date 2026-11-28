@@ -68,10 +68,9 @@ class AudioPlayer {
         try {
             val cacheDir = File(context.cacheDir, "bundled-audio").apply { mkdirs() }
             val target = File(cacheDir, "phrase_$resId.wav")
-            if (!target.exists() || target.length() == 0L) {
-                context.resources.openRawResource(resId).use { input ->
-                    target.outputStream().use { output -> input.copyTo(output) }
-                }
+            // 覆盖安装会保留缓存；每次刷新，避免更新后的本地提示仍播放旧音频。
+            context.resources.openRawResource(resId).use { input ->
+                target.outputStream().use { output -> input.copyTo(output) }
             }
             val mp = PlayerFactory.create()
             player = mp

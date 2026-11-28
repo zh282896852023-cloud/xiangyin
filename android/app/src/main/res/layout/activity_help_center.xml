@@ -24,7 +24,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="4dp"
-        android:text="点一下，马上播放普通话并全屏显示。六条语音都在手机里，断网也能用。"
+        android:text="粤伴生活先听粤语提示，再点一次确认；粤学模式点一下直接打开。六条语音都在手机里，断网也能用。"
         android:textColor="@color/app_muted"
         android:textSize="14sp" />
 

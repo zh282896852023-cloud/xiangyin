@@ -70,6 +70,21 @@ object Prefs {
     fun showJyutping(context: Context): Boolean =
         prefs(context).getBoolean("show_jyutping", true)
 
+    /** 粤学页面沿用的别名，与实际设置共用同一份数据。 */
+    fun traditional(context: Context): Boolean = script(context) == "traditional"
+
+    fun setTraditional(context: Context, value: Boolean) {
+        setScript(context, if (value) "traditional" else "simplified")
+    }
+
+    fun autoPlay(context: Context): Boolean = autoRead(context)
+
+    fun setAutoPlay(context: Context, value: Boolean) = setAutoRead(context, value)
+
+    fun vibration(context: Context): Boolean = recordVibration(context)
+
+    fun setVibration(context: Context, value: Boolean) = setRecordVibration(context, value)
+
     fun setShowJyutping(context: Context, value: Boolean) {
         prefs(context).edit().putBoolean("show_jyutping", value).apply()
     }
@@ -85,10 +100,12 @@ object Prefs {
     }
 
     /** 最近一次实际使用的翻译方向，供“记住上次选择”恢复。 */
-    fun lastDirection(context: Context): String? =
-        prefs(context).getString("last_direction", null)
+    fun lastDirection(context: Context): String =
+        if (prefs(context).getString("last_direction", "zh2yue") == "yue2zh") "yue2zh" else "zh2yue"
 
     fun setLastDirection(context: Context, value: String) {
-        prefs(context).edit().putString("last_direction", value).apply()
+        prefs(context).edit()
+            .putString("last_direction", if (value == "yue2zh") "yue2zh" else "zh2yue")
+            .apply()
     }
 }

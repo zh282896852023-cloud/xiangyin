@@ -12,7 +12,9 @@ import android.widget.LinearLayout
 import android.widget.TextView
 
 /** 医院沟通、买菜购物、出行问路共用本地语音与双向翻译入口。 */
-class LifeSceneActivity : Activity() {
+class LifeSceneActivity : ModeActivity() {
+
+    override val showModeBar: Boolean = false
 
     private lateinit var container: LinearLayout
     private lateinit var status: TextView
@@ -24,7 +26,7 @@ class LifeSceneActivity : Activity() {
         container = findViewById(R.id.scene_content)
         status = findViewById(R.id.tv_scene_status)
         player.speechRate = Prefs.speechRate(this)
-        findViewById<View>(R.id.btn_back).setOnClickListener { finish() }
+        bindAction(findViewById(R.id.btn_back), "返回首页", R.raw.prompt_back) { finish() }
 
         when (intent.getStringExtra(EXTRA_SCENE)) {
             SCENE_HOSPITAL -> {
@@ -151,7 +153,6 @@ class LifeSceneActivity : Activity() {
             Intent(this, ConversationActivity::class.java)
                 .putExtra(ConversationActivity.EXTRA_DIRECTION, direction)
                 .putExtra(ConversationActivity.EXTRA_TITLE, title)
-                .putExtra(ConversationActivity.EXTRA_HOLD_TO_TALK, true)
         )
     }
 
@@ -271,8 +272,8 @@ class LifeSceneActivity : Activity() {
                 setCompoundDrawablesWithIntrinsicBounds(iconRes, 0, 0, 0)
                 compoundDrawablePadding = dp(8)
             }
-            setOnClickListener { action() }
         }
+        bindAction(button, text, promptFor(text)) { action() }
         parent.addView(button, lp(top = 12, bottom = 2))
     }
 
@@ -296,8 +297,8 @@ class LifeSceneActivity : Activity() {
             gravity = Gravity.CENTER
             setPadding(dp(12), dp(8), dp(12), dp(8))
             stateListAnimator = null
-            setOnClickListener { action() }
         }
+        bindAction(button, text, promptFor(text)) { action() }
         val params = if (weight > 0f) {
             lp(
                 width = 0,
@@ -334,6 +335,34 @@ class LifeSceneActivity : Activity() {
         topMargin = dp(top)
         marginEnd = dp(end)
         bottomMargin = dp(bottom)
+    }
+
+    private fun promptFor(label: String): Int = when (label) {
+        "我哪里不舒服" -> R.raw.prompt_hospital_symptoms
+        "头痛" -> R.raw.prompt_symptom_headache
+        "头晕" -> R.raw.prompt_symptom_dizzy
+        "胃痛" -> R.raw.prompt_symptom_stomach
+        "胸闷" -> R.raw.prompt_symptom_chest
+        "发烧" -> R.raw.prompt_symptom_fever
+        "咳嗽" -> R.raw.prompt_symptom_cough
+        "听普通话" -> R.raw.prompt_play_zh
+        "听粤语" -> R.raw.prompt_play_yue
+        "问价格" -> R.raw.prompt_shop_price
+        "问名称" -> R.raw.prompt_shop_name
+        "问数量和重量" -> R.raw.prompt_shop_weight
+        "讲价" -> R.raw.prompt_shop_bargain
+        "付款" -> R.raw.prompt_shop_pay
+        "找零" -> R.raw.prompt_shop_change
+        "我要去医院" -> R.raw.prompt_travel_hospital
+        "问公交线路" -> R.raw.prompt_travel_bus
+        "问地铁入口" -> R.raw.prompt_travel_metro
+        "问在哪里下车" -> R.raw.prompt_travel_alight
+        "找附近厕所" -> R.raw.prompt_travel_toilet
+        "找附近医院" -> R.raw.prompt_travel_nearby_hospital
+        "找附近派出所" -> R.raw.prompt_travel_police
+        "听医生讲（普通话 → 粤语）", "对方回答：按住听普通话，播粤语" -> R.raw.prompt_zh_to_yue
+        "我想告诉医生（粤语 → 普通话）" -> R.raw.prompt_yue_to_zh
+        else -> R.raw.prompt_play_yue
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()

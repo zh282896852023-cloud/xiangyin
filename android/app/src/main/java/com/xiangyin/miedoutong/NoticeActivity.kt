@@ -29,7 +29,9 @@ import java.io.File
  * 拍照听通知：系统相机 → 端侧中文 OCR（图片不上传）→ 可修改文字 →
  * 后端 /api/notice-speak 生成粤语口语稿与粤语音频。
  */
-class NoticeActivity : Activity() {
+class NoticeActivity : ModeActivity() {
+
+    override val showModeBar: Boolean = false
 
     private lateinit var ivNotice: ImageView
     private lateinit var etNotice: EditText
@@ -80,12 +82,12 @@ class NoticeActivity : Activity() {
         player.speechRate = Prefs.speechRate(this)
         recognizer = TextRecognition.getClient(ChineseTextRecognizerOptions.Builder().build())
 
-        findViewById<View>(R.id.btn_back).setOnClickListener { finish() }
-        findViewById<View>(R.id.btn_retake).setOnClickListener { launchCamera() }
-        findViewById<View>(R.id.btn_gallery).setOnClickListener { pickGallery() }
-        findViewById<View>(R.id.btn_replay_audio).setOnClickListener { playAudio() }
-        btnSpeak.setOnClickListener { speakNotice() }
-        btnPause.setOnClickListener {
+        bindAction(findViewById(R.id.btn_back), "返回首页", R.raw.prompt_back) { finish() }
+        bindAction(findViewById(R.id.btn_retake), "拍一张", R.raw.prompt_capture) { launchCamera() }
+        bindAction(findViewById(R.id.btn_gallery), "从相册选", R.raw.prompt_gallery) { pickGallery() }
+        bindAction(findViewById(R.id.btn_replay_audio), "重播", R.raw.prompt_replay) { playAudio() }
+        bindAction(btnSpeak, "听粤语", R.raw.prompt_play_yue) { speakNotice() }
+        bindAction(btnPause, "暂停或继续", R.raw.prompt_pause) {
             when {
                 player.isPlayingNow() -> {
                     player.pause()
@@ -102,7 +104,7 @@ class NoticeActivity : Activity() {
                 else -> playAudio()
             }
         }
-        btnViewOriginal.setOnClickListener {
+        bindAction(btnViewOriginal, "查看或收起原文", R.raw.prompt_original) {
             showingOriginal = !showingOriginal
             tvOriginalView.visibility = if (showingOriginal) View.VISIBLE else View.GONE
             btnViewOriginal.text = if (showingOriginal) "收起原文" else "查看原文"

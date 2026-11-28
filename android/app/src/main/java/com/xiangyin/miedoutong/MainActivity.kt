@@ -1,8 +1,6 @@
 package com.xiangyin.miedoutong
 
 import android.Manifest
-import android.app.Activity
-import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
@@ -15,9 +13,6 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import android.os.VibrationEffect
-import android.os.Vibrator
-import android.provider.Settings
 import android.util.Log
 import android.util.TypedValue
 import android.view.MotionEvent
@@ -40,7 +35,9 @@ import java.util.Locale
  * 四页原生首页：首页（按住说话）/ 常用语 / 历史 / 我的。
  * 录音仍是整句处理：松手后上传 /api/pipeline，不提供流式字幕。
  */
-class MainActivity : Activity() {
+class MainActivity : ModeActivity() {
+
+    override val showModeBar: Boolean = false
 
     private lateinit var tvHomeStatus: TextView
     private lateinit var tvHomeTimer: TextView
@@ -114,8 +111,10 @@ class MainActivity : Activity() {
     private var busy = false
     private var direction = "zh2yue"
     private var pendingDirection: String? = null
-    private var pressStartedAt = 0L
     private var processStartedAt = 0L
+    private var textShownAt = 0L
+    private var perfCounter = 0
+    private var activePerfId = ""
     private var remainingSeconds = 30
 
     private val handler = Handler(Looper.getMainLooper())
@@ -155,41 +154,67 @@ class MainActivity : Activity() {
         modeLearn.setOnClickListener { switchMode("learn") }
         profileModeCivic.setOnClickListener { switchMode("civic") }
         profileModeLearn.setOnClickListener { switchMode("learn") }
-        findViewById<View>(R.id.btn_help).setOnClickListener {
+        bindAction(findViewById(R.id.btn_help), "需要帮助", R.raw.prompt_help) {
             startActivity(Intent(this, HelpCenterActivity::class.java))
         }
         bindSceneCards()
-        btnDailyPlay.setOnClickListener {
-            val item = daily ?: return@setOnClickListener
+        bindAction(btnDailyPlay, "听粤语", R.raw.prompt_play_yue) {
+            val item = daily ?: return@bindAction
             player.playRaw(this, item.audio, onError = { showToast(it) })
+        }
+        bindAction(findViewById(R.id.btn_daily_challenge), "开始今日学习，听音挑战", R.raw.prompt_daily_challenge) {
+            player.stop()
+            startActivity(Intent(this, DailyActivity::class.java))
+        }
+        bindAction(findViewById(R.id.btn_glossary), "粤语梗百科", R.raw.prompt_glossary) {
+            player.stop()
+            startActivity(Intent(this, GlossaryActivity::class.java))
+        }
+        bindAction(findViewById(R.id.btn_social), "粤语社交翻译官", R.raw.prompt_social) {
+            player.stop()
+            startActivity(Intent(this, SocialActivity::class.java))
+        }
+        bindAction(findViewById(R.id.btn_culture), "广府文化与粤语", R.raw.prompt_culture) {
+            player.stop()
+            startActivity(Intent(this, CultureActivity::class.java))
         }
         applyMode()
 
         attachHold(findViewById(R.id.btn_hold_yue), "yue2zh")
         attachHold(findViewById(R.id.btn_hold_zh), "zh2yue")
 
-        findViewById<View>(R.id.btn_replay).setOnClickListener {
+        bindAction(findViewById(R.id.btn_replay), "重播", R.raw.prompt_replay) {
             onPlaybackButtonClick()
         }
-        findViewById<View>(R.id.btn_more).setOnClickListener {
+        bindAction(findViewById(R.id.btn_more), "选择已有录音或输入文字", R.raw.prompt_more) {
             startActivity(
                 Intent(this, ConversationActivity::class.java)
                     .putExtra(ConversationActivity.EXTRA_DIRECTION, resolveInitialDirection())
-                    .putExtra(ConversationActivity.EXTRA_HOLD_TO_TALK, Prefs.recordMode(this) == "hold")
             )
         }
 
-        switchFace.setOnCheckedChangeListener { _, checked ->
-            faceMode = checked
-            updateResultMode()
+        switchFace.contentDescription = "面对面。粤伴生活需两次点击，粤学模式点一次"
+        switchFace.setOnClickListener {
+            val checked = switchFace.isChecked
+            if (confirmAction(switchFace, "面对面", R.raw.prompt_face)) {
+                faceMode = checked
+                updateResultMode()
+            } else {
+                switchFace.isChecked = faceMode
+            }
         }
-        switchContrast.setOnCheckedChangeListener { _, checked ->
-            if (bindingSettings) return@setOnCheckedChangeListener
-            Prefs.setHighContrast(this, checked)
-            applyTheme()
-            refreshProfilePreview()
-            renderPhrases()
-            renderHistory()
+        switchContrast.contentDescription = "高对比度。粤伴生活需两次点击，粤学模式点一次"
+        switchContrast.setOnClickListener {
+            val checked = switchContrast.isChecked
+            if (confirmAction(switchContrast, "高对比度", R.raw.prompt_contrast)) {
+                Prefs.setHighContrast(this, checked)
+                applyTheme()
+                refreshProfilePreview()
+                renderPhrases()
+                renderHistory()
+            } else {
+                switchContrast.isChecked = Prefs.highContrast(this)
+            }
         }
 
         initSettings()
@@ -222,10 +247,10 @@ class MainActivity : Activity() {
         tvHistoryEmpty = findViewById(R.id.tv_history_empty)
         switchFace = findViewById(R.id.switch_face)
         switchContrast = findViewById(R.id.switch_contrast)
-        modeCivic = findViewById(R.id.mode_civic)
-        modeLearn = findViewById(R.id.mode_learn)
         sectionCivic = findViewById(R.id.section_civic)
         sectionLearn = findViewById(R.id.section_learn)
+        modeCivic = findViewById(R.id.mode_civic)
+        modeLearn = findViewById(R.id.mode_learn)
         tvDailyYue = findViewById(R.id.tv_daily_yue)
         tvDailyJyutping = findViewById(R.id.tv_daily_jyutping)
         tvDailyMandarin = findViewById(R.id.tv_daily_mandarin)
@@ -258,8 +283,15 @@ class MainActivity : Activity() {
 
     private fun initNavigation() {
         val navIds = intArrayOf(R.id.nav_home, R.id.nav_phrases, R.id.nav_history, R.id.nav_profile)
+        val labels = arrayOf("首页", "常用语", "历史", "我的")
+        val prompts = intArrayOf(
+            R.raw.prompt_nav_home,
+            R.raw.prompt_nav_phrases,
+            R.raw.prompt_nav_history,
+            R.raw.prompt_nav_profile,
+        )
         for (index in navIds.indices) {
-            findViewById<View>(navIds[index]).setOnClickListener {
+            bindAction(findViewById(navIds[index]), labels[index], prompts[index]) {
                 if (recording) {
                     cancelRecording("切换页面，已结束本次录音。")
                 }
@@ -269,6 +301,7 @@ class MainActivity : Activity() {
     }
 
     private fun showPage(index: Int) {
+        clearPendingAction()
         currentPage = index
         val pageIds = intArrayOf(R.id.page_home, R.id.page_phrases, R.id.page_history, R.id.page_profile)
         val iconIds = intArrayOf(R.id.icon_home, R.id.icon_phrases, R.id.icon_history, R.id.icon_profile)
@@ -348,7 +381,13 @@ class MainActivity : Activity() {
             setImageResource(imageId)
             contentDescription = title
         }
-        card.setOnClickListener { action() }
+        val prompt = when (title) {
+            "拍照听通知" -> R.raw.prompt_scene_notice
+            "医院沟通" -> R.raw.prompt_scene_hospital
+            "买菜购物" -> R.raw.prompt_scene_market
+            else -> R.raw.prompt_scene_bus
+        }
+        bindAction(card, title, prompt) { action() }
     }
 
     // ---------- 模式切换 / 每日一句 ----------
@@ -387,6 +426,12 @@ class MainActivity : Activity() {
         if (!civic) renderDaily()
     }
 
+    override fun onModeChanged(mode: String) {
+        homeMode = mode
+        if (recording) cancelRecording("模式已切换，本次录音已取消。")
+        if (::sectionCivic.isInitialized) applyMode()
+    }
+
     /** 按手机本地日期取句：同一天重开仍是同一句，换一天换一句。 */
     private fun renderDaily() {
         val sentences = LocalContent.dailySentences
@@ -398,6 +443,12 @@ class MainActivity : Activity() {
         tvDailyYue.text = disp(item.cantonese)
         tvDailyMandarin.text = disp(item.mandarin)
         tvDailyScene.text = disp(item.scene)
+        tvDailyJyutping.text = item.jyutping
+        tvDailyJyutping.visibility = if (showJp) View.VISIBLE else View.GONE
+        val progress = LearningStore.progress(this)
+        findViewById<TextView>(R.id.tv_daily_progress).text =
+            "连续 ${progress.streakDays} 天 · 累计 ${progress.totalDays} 天" +
+                if (progress.completedToday) " · 今日已打卡" else " · 今日待完成"
         tvDailyYue.setTextSize(TypedValue.COMPLEX_UNIT_SP, 24f * scale)
         tvDailyJyutping.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f * scale)
         tvDailyMandarin.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f * scale)
@@ -418,57 +469,81 @@ class MainActivity : Activity() {
     // ---------- 按住说话 ----------
 
     private fun attachHold(view: View, dir: String) {
+        val prompt = if (dir == "zh2yue") R.raw.prompt_hold_zh else R.raw.prompt_hold_yue
+        val base = if (dir == "zh2yue") "说普通话" else "讲粤语"
+        applyRecordButtonLabel(view, dir)
+        val label = "按住$base"
+        var waitingHint = false
+        view.contentDescription = "$label。粤伴生活第一次轻点提示，第二次按住录音；粤学模式直接按住"
+        view.setOnClickListener {
+            if (busy) {
+                tvHomeStatus.text = "上一句还在处理，请稍等。"
+                return@setOnClickListener
+            }
+            if (recording) {
+                stopAndProcess()
+                return@setOnClickListener
+            }
+            if (!confirmAction(view, label, prompt, showButtonConfirmation = false)) return@setOnClickListener
+            if (!hasMicPermission()) {
+                pendingDirection = dir
+                requestMicPermission()
+                return@setOnClickListener
+            }
+            if (startRecording(dir)) {
+                tapMode = true
+                tvHomeStatus.text = "正在听……无障碍操作已启动，再点一下这个按钮结束。"
+            }
+        }
         view.setOnTouchListener { v, event ->
             val hold = Prefs.recordMode(this) == "hold"
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
+                    waitingHint = false
                     if (busy) {
                         tvHomeStatus.text = "上一句还在处理，请稍等。"
                         return@setOnTouchListener true
                     }
-                    if (hold && !recording) {
+                    if (recording && tapMode) return@setOnTouchListener true
+                    if (!recording) {
+                        // 点按模式交给点击监听器，避免触摸监听吞掉点击事件。
+                        if (!hold) return@setOnTouchListener false
+                        if (Prefs.mode(this) == "civic" && !isPendingAction(view)) {
+                            waitingHint = true
+                            return@setOnTouchListener true
+                        }
+                        clearPendingAction()
                         if (!hasMicPermission()) {
                             pendingDirection = dir
                             requestMicPermission()
                             return@setOnTouchListener true
                         }
-                        if (startRecording(dir)) {
-                            pressStartedAt = SystemClock.elapsedRealtime()
-                            setRecordingUi(v)
-                        }
+                        startRecording(dir)
                     }
                     true
                 }
 
                 MotionEvent.ACTION_UP -> {
-                    if (busy) return@setOnTouchListener true
-                    if (hold) {
-                        if (recording) stopAndProcess()
+                    if (waitingHint) {
+                        waitingHint = false
+                        confirmAction(view, label, prompt, showButtonConfirmation = false)
+                    } else if (recording) {
+                        stopAndProcess()
                     } else {
-                        // 点按模式：第一次点开始，第二次点结束并翻译
-                        if (!recording) {
-                            if (!hasMicPermission()) {
-                                pendingDirection = dir
-                                requestMicPermission()
-                                return@setOnTouchListener true
-                            }
-                            if (startRecording(dir)) {
-                                pressStartedAt = SystemClock.elapsedRealtime()
-                                setRecordingUi(v)
-                            }
-                        } else {
-                            stopAndProcess()
-                        }
+                        return@setOnTouchListener !hold
                     }
                     true
                 }
 
                 MotionEvent.ACTION_CANCEL -> {
-                    if (recording && hold) cancelRecording("已取消本次录音。")
+                    waitingHint = false
+                    if (!hold) return@setOnTouchListener false
+                    if (recording && !tapMode) cancelRecording("已取消本次录音。")
                     true
                 }
 
                 MotionEvent.ACTION_MOVE -> {
+                    if (!hold) return@setOnTouchListener false
                     if (recording && hold) {
                         val slop = dp(56).toFloat()
                         val out = event.x < -slop || event.y < -slop ||
@@ -482,6 +557,18 @@ class MainActivity : Activity() {
             }
         }
     }
+
+    private fun applyRecordButtonLabel(view: View, dir: String) {
+        (view as? TextView)?.text = recordLabel(view.id)
+    }
+
+    private fun applyRecordingLabels() {
+        applyRecordButtonLabel(findViewById(R.id.btn_hold_yue), "yue2zh")
+        applyRecordButtonLabel(findViewById(R.id.btn_hold_zh), "zh2yue")
+    }
+
+    private fun recordViewFor(dir: String): View =
+        findViewById(if (dir == "zh2yue") R.id.btn_hold_zh else R.id.btn_hold_yue)
 
     private fun hasMicPermission(): Boolean =
         checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
@@ -501,8 +588,15 @@ class MainActivity : Activity() {
             return
         }
         val granted = grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
+        val dir = pendingDirection
+        pendingDirection = null
         tvHomeStatus.text = if (granted) {
-            "麦克风已允许，可以开始录音了。"
+            if (dir != null && startRecording(dir)) {
+                tapMode = true
+                "麦克风已允许，正在听……再点一下按钮结束，或重新按住说话。"
+            } else {
+                "麦克风已允许。按住按钮说话，松开就翻译并播放。"
+            }
         } else {
             "没有麦克风权限，无法录音。可点按钮再次申请，或到系统设置 → 应用 → 咩都通 → 权限 里开启。"
         }
@@ -510,6 +604,8 @@ class MainActivity : Activity() {
 
     @Suppress("DEPRECATION")
     private fun startRecording(dir: String): Boolean {
+        stopPromptAudio()
+        player.stop()
         val file = File(cacheDir, "hold_${System.currentTimeMillis()}.m4a")
         return try {
             val mr = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) MediaRecorder(this) else MediaRecorder()
@@ -527,7 +623,11 @@ class MainActivity : Activity() {
             direction = dir
             recordFile = file
             recording = true
-            tapMode = Prefs.recordMode(this) == "hold"
+            activePerfId = ""
+            tapMode = false
+            Haptics.recordingStarted(this)
+            (recordViewFor(dir) as? TextView)?.text =
+                if (Prefs.recordMode(this) == "hold") "松开结束" else "再点一下结束"
             remainingSeconds = 30
             tvHomeTimer.visibility = View.VISIBLE
             tvHomeTimer.text = "正在听 · 剩余 30 秒"
@@ -536,7 +636,6 @@ class MainActivity : Activity() {
             } else {
                 "正在听……再点一下这个按钮结束。"
             }
-            vibrate()
             handler.postDelayed(tick, 1000)
             handler.postDelayed(autoStop, MAX_RECORD_MS)
             true
@@ -550,13 +649,13 @@ class MainActivity : Activity() {
 
     private fun stopAndProcess() {
         if (!recording) return
+        val releasedAt = SystemClock.elapsedRealtime()
         recording = false
         tapMode = false
         clearRecordingUi()
         handler.removeCallbacks(tick)
         handler.removeCallbacks(autoStop)
         tvHomeTimer.visibility = View.GONE
-        vibrate()
         Prefs.setLastDirection(this, direction)
 
         val file = recordFile
@@ -569,6 +668,8 @@ class MainActivity : Activity() {
             return
         }
         releaseRecorder()
+        Haptics.recordingStopped(this)
+        applyRecordingLabels()
 
         if (file == null || !file.exists() || file.length() < 2000) {
             file?.delete()
@@ -576,9 +677,26 @@ class MainActivity : Activity() {
             return
         }
 
-        processStartedAt = SystemClock.elapsedRealtime()
+        processStartedAt = releasedAt
+        textShownAt = 0L
+        val requestId = "home-${++perfCounter}"
+        activePerfId = requestId
+        Log.i(
+            "TranslationPerf",
+            "phase=record_end request_id=$requestId direction=$direction " +
+                "audio_bytes=${file.length()} finalize_ms=${SystemClock.elapsedRealtime() - releasedAt}",
+        )
+        lastAudioUrl = null
+        btnReplay.visibility = View.GONE
+        tvSource.text = "正在识别原话……"
+        tvTranslated.text = "正在生成译文……"
+        tvFaceSource.text = tvSource.text
+        tvFaceTranslated.text = tvTranslated.text
+        tvLatency.text = ""
+        tvPlayStatus.text = ""
+        cardResult.visibility = View.VISIBLE
         tvHomeStatus.text = "正在识别、翻译并准备语音……"
-        upload(file)
+        upload(file, requestId)
     }
 
     private fun cancelRecording(message: String) {
@@ -594,6 +712,8 @@ class MainActivity : Activity() {
         } catch (_: Exception) {
         }
         releaseRecorder()
+        Haptics.recordingStopped(this)
+        applyRecordingLabels()
         recordFile?.delete()
         recordFile = null
         tvHomeStatus.text = message + "可以重新录。"
@@ -648,24 +768,7 @@ class MainActivity : Activity() {
         return disp(verb + noun)
     }
 
-    /** 跟随系统触感设置：系统关闭触感或用户关闭开关时都不振动。 */
-    private fun vibrate() {
-        if (!Prefs.recordVibration(this)) return
-        try {
-            val systemOn = Settings.System.getInt(contentResolver, Settings.System.HAPTIC_FEEDBACK_ENABLED, 1) != 0
-            if (!systemOn) return
-            val v = getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator ?: return
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                v.vibrate(VibrationEffect.createOneShot(25, VibrationEffect.DEFAULT_AMPLITUDE))
-            } else {
-                @Suppress("DEPRECATION")
-                v.vibrate(25)
-            }
-        } catch (_: Exception) {
-        }
-    }
-
-    private fun upload(file: File) {
+    private fun upload(file: File, requestId: String) {
         if (busy) {
             file.delete()
             return
@@ -674,13 +777,41 @@ class MainActivity : Activity() {
         val dir = direction
         Thread {
             try {
-                val result = ApiClient.pipeline(file, "hold.m4a", sourceOf(dir), targetOf(dir))
+                val result = ApiClient.pipeline(
+                    file = file,
+                    fileName = "hold.m4a",
+                    sourceLang = sourceOf(dir),
+                    targetLang = targetOf(dir),
+                    requestId = requestId,
+                    onAsr = { asrText ->
+                        runOnUiThread {
+                            if (requestId != activePerfId) return@runOnUiThread
+                            val shown = asrText.ifBlank { "（没有识别到清晰人声）" }
+                            tvSource.text = shown
+                            tvFaceSource.text = shown
+                            tvHomeStatus.text = "已识别原话，正在生成译文……"
+                            Log.i(
+                                "TranslationPerf",
+                                "phase=asr_shown request_id=$requestId direction=$dir " +
+                                    "release_to_asr_ms=${SystemClock.elapsedRealtime() - processStartedAt} asr=$asrText",
+                            )
+                        }
+                    },
+                    onTranslation = { asrText, translatedText ->
+                        runOnUiThread {
+                            if (requestId != activePerfId) return@runOnUiThread
+                            showPipelineText(dir, asrText, translatedText, requestId)
+                        }
+                    },
+                )
                 runOnUiThread {
+                    if (requestId != activePerfId) return@runOnUiThread
                     busy = false
-                    onPipelineSuccess(dir, result)
+                    onPipelineSuccess(dir, result, requestId)
                 }
             } catch (e: Exception) {
                 runOnUiThread {
+                    if (requestId != activePerfId) return@runOnUiThread
                     busy = false
                     tvHomeStatus.text = e.message ?: "转换失败，请重试。"
                     tvPlayStatus.text = "可以按住按钮重新录一句。"
@@ -691,11 +822,14 @@ class MainActivity : Activity() {
         }.start()
     }
 
-    private fun onPipelineSuccess(dir: String, result: PipelineResult) {
-        lastSource = result.asrText.ifBlank { "（没有识别到清晰人声）" }
-        lastTranslated = result.translatedText.ifBlank { "（没有返回译文）" }
+    private fun showPipelineText(dir: String, asrText: String, translatedText: String, requestId: String) {
+        if (textShownAt != 0L) return
+        textShownAt = SystemClock.elapsedRealtime()
+        val textMs = textShownAt - processStartedAt
+        lastSource = asrText.ifBlank { "（没有识别到清晰人声）" }
+        lastTranslated = translatedText.ifBlank { "（没有返回译文）" }
         lastDirectionLabel = if (dir == "zh2yue") "普通话 → 粤语" else "粤语 → 普通话"
-        lastAudioUrl = result.audioUrl
+        Prefs.setLastDirection(this, dir)
 
         // 原始数据保留；展示时按繁简偏好转换
         tvSource.text = disp(lastSource)
@@ -703,18 +837,33 @@ class MainActivity : Activity() {
         tvFaceSource.text = disp(lastSource)
         tvFaceTranslated.text = disp(lastTranslated)
         cardResult.visibility = View.VISIBLE
-        tvHomeStatus.text = "转换完成。"
+        tvHomeStatus.text = "译文已显示，正在准备语音……"
         updateResultMode()
 
         history = HistoryStore.add(this, lastDirectionLabel, lastSource, lastTranslated)
         renderHistory()
+        tvLatency.text = "松手到译文：$textMs ms · 等待声音"
+        Log.i(
+            "TranslationPerf",
+            "phase=text_shown request_id=$requestId direction=$dir release_to_text_ms=$textMs " +
+                "asr=$asrText translated=$translatedText",
+        )
+    }
 
-        if (Prefs.autoRead(this)) {
-            playAudio(result.audioUrl, measureLatency = true)
+    private fun onPipelineSuccess(dir: String, result: PipelineResult, requestId: String) {
+        if (textShownAt == 0L) {
+            showPipelineText(dir, result.asrText, result.translatedText, requestId)
+        }
+        lastAudioUrl = result.audioUrl
+        btnReplay.visibility = View.VISIBLE
+        tvHomeStatus.text = "转换完成。"
+        if (Prefs.autoPlay(this)) {
+            playAudio(result.audioUrl, measureLatency = true, requestId = requestId)
         } else {
             playState = PlayState.NONE
             updatePlaybackUi()
-            tvPlayStatus.text = "已关闭自动朗读，点播放按钮手动听。"
+            tvPlayStatus.text = "已关闭自动朗读，可点「重播」播放译文。"
+            tvLatency.text = ""
         }
     }
 
@@ -767,30 +916,44 @@ class MainActivity : Activity() {
         btnReplay.setTextColor(tint)
     }
 
-    private fun playAudio(url: String, measureLatency: Boolean) {
+    private fun playAudio(url: String, measureLatency: Boolean, requestId: String = activePerfId) {
         playState = PlayState.PLAYING
         updatePlaybackUi()
         tvPlayStatus.text = "正在播放译文……"
         player.playUrl(
             url,
             onError = { message ->
-                playState = PlayState.NONE
-                updatePlaybackUi()
-                tvPlayStatus.text = message
+                if (requestId == activePerfId) {
+                    playState = PlayState.NONE
+                    updatePlaybackUi()
+                    tvPlayStatus.text = message
+                }
             },
             onComplete = {
-                playState = PlayState.ENDED
-                updatePlaybackUi()
-                tvPlayStatus.text = "播放结束，可以点重播。"
+                if (requestId == activePerfId) {
+                    playState = PlayState.ENDED
+                    updatePlaybackUi()
+                    tvPlayStatus.text = "播放结束，可以点重播。"
+                }
             },
             onStarted = {
-                playState = PlayState.PLAYING
-                updatePlaybackUi()
-                tvPlayStatus.text = "正在播放译文……"
-                if (measureLatency && processStartedAt > 0) {
-                    val ms = SystemClock.elapsedRealtime() - processStartedAt
-                    tvLatency.text = "松手到第一声：$ms ms（整句处理，不是流式）"
-                    Log.i("MiedoutongLatency", "release_to_first_sound_ms=$ms direction=$direction")
+                if (requestId == activePerfId) {
+                    playState = PlayState.PLAYING
+                    updatePlaybackUi()
+                    tvPlayStatus.text = "正在播放译文……"
+                    if (measureLatency && processStartedAt > 0) {
+                        val now = SystemClock.elapsedRealtime()
+                        val textMs = textShownAt - processStartedAt
+                        val soundMs = now - processStartedAt
+                        tvLatency.text = "松手到译文：$textMs ms · 到第一声：$soundMs ms"
+                        Log.i(
+                            "TranslationPerf",
+                            "phase=first_sound request_id=$requestId direction=$direction " +
+                                "release_to_text_ms=$textMs release_to_first_sound_ms=$soundMs " +
+                                "text_to_sound_ms=${now - textShownAt}",
+                        )
+                        Log.i("MiedoutongLatency", "release_to_first_sound_ms=$soundMs direction=$direction")
+                    }
                 }
             },
         )
@@ -811,12 +974,13 @@ class MainActivity : Activity() {
             yue.text = disp(phrase.cantonese)
             zh.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f * scale)
             yue.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f * scale)
-            zh.setTextColor(palette.text)
-            yue.setTextColor(palette.text)
-            item.findViewById<View>(R.id.btn_play_zh).setOnClickListener {
+            val textColor = if (palette.highContrast) Color.BLACK else palette.text
+            zh.setTextColor(textColor)
+            yue.setTextColor(textColor)
+            bindAction(item.findViewById(R.id.btn_play_zh), "听普通话", R.raw.prompt_play_zh) {
                 player.playRaw(this, phrase.mandarinAudio, onError = { showToast(it) })
             }
-            item.findViewById<View>(R.id.btn_play_yue).setOnClickListener {
+            bindAction(item.findViewById(R.id.btn_play_yue), "听粤语", R.raw.prompt_play_yue) {
                 player.playRaw(this, phrase.cantoneseAudio, onError = { showToast(it) })
             }
             phraseContainer.addView(item)
@@ -831,9 +995,16 @@ class MainActivity : Activity() {
             yue.text = disp(card.cantonese)
             zh.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f * scale)
             yue.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f * scale)
-            zh.setTextColor(palette.text)
-            yue.setTextColor(palette.muted)
-            item.setOnClickListener {
+            val titleColor = if (palette.highContrast) Color.BLACK else palette.text
+            val subColor = if (palette.highContrast) Color.parseColor("#222222") else palette.muted
+            zh.setTextColor(titleColor)
+            yue.setTextColor(subColor)
+            val prompt = when (index) {
+                0 -> R.raw.prompt_help_card_general
+                1 -> R.raw.prompt_help_card_lost
+                else -> R.raw.prompt_help_card_contact
+            }
+            bindAction(item, card.mandarin, prompt) {
                 startActivity(
                     Intent(this, HelpCardActivity::class.java)
                         .putExtra(HelpCardActivity.EXTRA_INDEX, index)
@@ -867,8 +1038,12 @@ class MainActivity : Activity() {
 
             val star = item.findViewById<TextView>(R.id.btn_star)
             star.text = if (entry.favorite) disp("★ 已收藏") else disp("☆ 收藏")
-            star.setOnClickListener { toggleFavorite(entry.id) }
-            item.findViewById<View>(R.id.btn_delete).setOnClickListener { deleteHistory(entry.id) }
+            val favoriteLabel = if (entry.favorite) "取消收藏" else "收藏"
+            val favoritePrompt = if (entry.favorite) R.raw.prompt_unfavorite else R.raw.prompt_favorite
+            bindAction(star, favoriteLabel, favoritePrompt) { toggleFavorite(entry.id) }
+            bindAction(item.findViewById(R.id.btn_delete), "删除", R.raw.prompt_delete) {
+                deleteHistory(entry.id)
+            }
             historyContainer.addView(item)
         }
     }
@@ -1273,6 +1448,7 @@ class MainActivity : Activity() {
     }
 
     private fun applyTypography() {
+        clearPendingAction()
         val scale = Prefs.fontScale(this)
         tvSource.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f * scale)
         tvTranslated.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f * scale)
@@ -1372,7 +1548,7 @@ class MainActivity : Activity() {
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     private fun showToast(message: String) {
-        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, Lang.tr(this, message), Toast.LENGTH_SHORT).show()
     }
 
     override fun onResume() {
@@ -1385,6 +1561,19 @@ class MainActivity : Activity() {
             applyTheme()
             refreshProfilePreview()
         }
+        applyDisplayPrefs()
+        if (homeMode == "learn" && ::tvDailyYue.isInitialized) renderDaily()
+    }
+
+    /** 语言 / 字号在「我的」或其他页面改过后，回到首页立即生效。 */
+    private fun applyDisplayPrefs() {
+        renderFontOptions()
+        renderScriptOptions()
+        renderRateOptions()
+        renderRecordOptions()
+        renderDirectionOptions()
+        refreshHomeRecordLabels()
+        applyTheme()
     }
 
     override fun onStop() {
@@ -1410,6 +1599,5 @@ class MainActivity : Activity() {
     companion object {
         private const val REQUEST_MIC = 3001
         private const val MAX_RECORD_MS = 30_000L
-        private const val TAP_MODE_THRESHOLD_MS = 450L
     }
 }
