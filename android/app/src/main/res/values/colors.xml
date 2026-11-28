@@ -76,4 +76,6 @@
     <color name="xiguan_border">#B8C8B8</color>
     <color name="xiguan_selected">#E7EFE3</color>
     <color name="xiguan_divider">#CBD8CB</color>
+    <!-- 学习首页骑楼横幅：与纹样原图纸色衔接 -->
+    <color name="learn_banner_paper">#EAEADF</color>
 </resources>

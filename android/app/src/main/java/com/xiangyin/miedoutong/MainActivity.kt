@@ -66,6 +66,12 @@ class MainActivity : ModeActivity() {
     private lateinit var tvDailyMandarin: TextView
     private lateinit var tvDailyScene: TextView
     private lateinit var btnDailyPlay: Button
+    private lateinit var learnBanner: View
+    private lateinit var learnBannerImageBox: View
+    private lateinit var btnHoldLearn: View
+    private lateinit var tvLearnHoldTitle: TextView
+    private lateinit var tvLearnHoldSub: TextView
+    private lateinit var tvDailyDate: TextView
 
     // 全局品牌栏 / 常用语筛选 / 历史标签
     private lateinit var appHeader: View
@@ -180,6 +186,9 @@ class MainActivity : ModeActivity() {
 
         bindViews()
         player.speechRate = Prefs.speechRate(this)
+        // 骑楼横幅按约 1.9:1 显示；文字过高时由外层自适应增高，不裁切。
+        learnBannerImageBox.layoutParams.height =
+            (resources.displayMetrics.widthPixels / 1.9f).toInt()
 
         homeMode = Prefs.mode(this)
         modeCivic.setOnClickListener { switchMode("civic") }
@@ -214,6 +223,7 @@ class MainActivity : ModeActivity() {
 
         attachHold(findViewById(R.id.btn_hold_yue), "yue2zh")
         attachHold(findViewById(R.id.btn_hold_zh), "zh2yue")
+        bindLearnHold()
 
         bindAction(findViewById(R.id.btn_replay), "重播", R.raw.prompt_replay) {
             onPlaybackButtonClick()
@@ -324,6 +334,12 @@ class MainActivity : ModeActivity() {
         tvDailyMandarin = findViewById(R.id.tv_daily_mandarin)
         tvDailyScene = findViewById(R.id.tv_daily_scene)
         btnDailyPlay = findViewById(R.id.btn_daily_play)
+        learnBanner = findViewById(R.id.learn_banner)
+        learnBannerImageBox = findViewById(R.id.learn_banner_image_box)
+        btnHoldLearn = findViewById(R.id.btn_hold_learn)
+        tvLearnHoldTitle = findViewById(R.id.tv_learn_hold_title)
+        tvLearnHoldSub = findViewById(R.id.tv_learn_hold_sub)
+        tvDailyDate = findViewById(R.id.tv_daily_date)
 
         profileTvBrand = findViewById(R.id.profile_tv_brand)
         profileModeCivic = findViewById(R.id.profile_mode_civic)
@@ -497,7 +513,58 @@ class MainActivity : ModeActivity() {
 
         sectionCivic.visibility = if (civic) View.VISIBLE else View.GONE
         sectionLearn.visibility = if (civic) View.GONE else View.VISIBLE
-        if (!civic) renderDaily()
+        // 粤学首页不显示「需要帮助」；粤伴生活保留原有显眼帮助入口。
+        findViewById<View>(R.id.btn_help).visibility = if (civic) View.VISIBLE else View.GONE
+        learnBanner.visibility = if (civic) View.GONE else View.VISIBLE
+        btnHoldLearn.visibility = if (civic) View.GONE else View.VISIBLE
+        findViewById<View>(R.id.card_hold_yue).visibility = if (civic) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.card_hold_zh).visibility = if (civic) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.tv_translation_hint).visibility = if (civic) View.VISIBLE else View.GONE
+        if (!civic) {
+            bindLearnHold()
+            renderDaily()
+        }
+        refreshHomeRecordLabels()
+    }
+
+    private fun bindLearnHold() {
+        if (!::btnHoldLearn.isInitialized) return
+        attachHold(btnHoldLearn, resolveInitialDirection())
+        updateLearnBar()
+    }
+
+    /** 学习首页录音条：文案与底色跟随录音、翻译、播放的真实状态。 */
+    private fun updateLearnBar(processing: Boolean = false) {
+        if (!::tvLearnHoldTitle.isInitialized || homeMode != "learn") return
+        val hold = Prefs.recordMode(this) == "hold"
+        val title: String
+        val sub: String
+        when {
+            processing -> {
+                title = "正在翻译…"
+                sub = "正在识别并生成译文，请稍候"
+            }
+            recording -> {
+                title = if (hold) "松开结束" else "再点一下结束"
+                sub = "正在听，最多 30 秒"
+            }
+            playState == PlayState.PLAYING -> {
+                title = "正在播放…"
+                sub = "译文已生成，正在朗读"
+            }
+            else -> {
+                title = if (hold) "按住说话" else "点按说话"
+                sub = if (hold) "松手翻译并播放" else "再点一下结束并翻译"
+            }
+        }
+        tvLearnHoldTitle.text = disp(title)
+        tvLearnHoldSub.text = disp(sub)
+        btnHoldLearn.contentDescription = disp("$title，$sub")
+        if (recording) {
+            btnHoldLearn.background = Theme.rect(this, Theme.palette(this).accentDark, 10)
+        } else {
+            btnHoldLearn.setBackgroundResource(R.drawable.bg_learn_record_bar)
+        }
     }
 
     override fun onModeChanged(mode: String) {
@@ -520,16 +587,19 @@ class MainActivity : ModeActivity() {
         tvDailyJyutping.text = item.jyutping
         tvDailyJyutping.visibility = if (showJp) View.VISIBLE else View.GONE
         val progress = LearningStore.progress(this)
+        tvDailyDate.text = SimpleDateFormat("yyyy.MM.dd", Locale.US).format(Date())
+        tvDailyDate.setTextColor(palette.muted)
         findViewById<TextView>(R.id.tv_daily_progress).text =
-            "连续 ${progress.streakDays} 天 · 累计 ${progress.totalDays} 天" +
-                if (progress.completedToday) " · 今日已打卡" else " · 今日待完成"
-        tvDailyYue.setTextSize(TypedValue.COMPLEX_UNIT_SP, 24f * scale)
+            "连续 ${progress.streakDays} 天 · " +
+                if (progress.completedToday) "今日已打卡" else "今日待完成"
+        findViewById<TextView>(R.id.tv_daily_progress).setTextColor(palette.muted)
+        tvDailyYue.setTextSize(TypedValue.COMPLEX_UNIT_SP, 26f * scale)
         tvDailyJyutping.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f * scale)
         tvDailyMandarin.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f * scale)
         tvDailyScene.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f * scale)
-        tvDailyYue.setTextColor(palette.text)
-        tvDailyMandarin.setTextColor(palette.muted)
-        tvDailyScene.setTextColor(palette.text)
+        tvDailyYue.setTextColor(palette.title)
+        tvDailyMandarin.setTextColor(palette.text)
+        tvDailyScene.setTextColor(palette.muted)
         if (showJp) {
             tvDailyJyutping.text = item.jyutping
             tvDailyJyutping.visibility = View.VISIBLE
@@ -712,6 +782,7 @@ class MainActivity : ModeActivity() {
             }
             handler.postDelayed(tick, 1000)
             handler.postDelayed(autoStop, MAX_RECORD_MS)
+            updateLearnBar()
             true
         } catch (e: Exception) {
             releaseRecorder()
@@ -770,6 +841,7 @@ class MainActivity : ModeActivity() {
         tvPlayStatus.text = ""
         cardResult.visibility = View.VISIBLE
         tvHomeStatus.text = "正在识别、翻译并准备语音……"
+        updateLearnBar(processing = true)
         upload(file, requestId)
     }
 
@@ -791,6 +863,7 @@ class MainActivity : ModeActivity() {
         recordFile?.delete()
         recordFile = null
         tvHomeStatus.text = message + "可以重新录。"
+        updateLearnBar()
     }
 
     private fun releaseRecorder() {
@@ -821,6 +894,7 @@ class MainActivity : ModeActivity() {
 
     /** 录音结束 / 取消后恢复卡片底、主题字，按钮文案随录音方式切换。 */
     private fun clearRecordingUi() {
+        updateLearnBar()
         val button = activeHoldView ?: return
         activeHoldView = null
         val palette = Theme.palette(this)
@@ -889,6 +963,7 @@ class MainActivity : ModeActivity() {
                     busy = false
                     tvHomeStatus.text = e.message ?: "转换失败，请重试。"
                     tvPlayStatus.text = "可以按住按钮重新录一句。"
+                    updateLearnBar()
                 }
             } finally {
                 file.delete()
@@ -939,6 +1014,7 @@ class MainActivity : ModeActivity() {
             tvPlayStatus.text = "已关闭自动朗读，可点「重播」播放译文。"
             tvLatency.text = ""
         }
+        updateLearnBar()
     }
 
     private fun sourceOf(dir: String) = if (dir == "zh2yue") "zh" else "yue"
@@ -970,6 +1046,7 @@ class MainActivity : ModeActivity() {
             }
         }
         updatePlaybackUi()
+        updateLearnBar()
     }
 
     /** 图标、文字、无障碍说明三者跟随同一个状态，避免互相矛盾。 */
@@ -1001,6 +1078,7 @@ class MainActivity : ModeActivity() {
                     playState = PlayState.NONE
                     updatePlaybackUi()
                     tvPlayStatus.text = message
+                    updateLearnBar()
                 }
             },
             onComplete = {
@@ -1008,6 +1086,7 @@ class MainActivity : ModeActivity() {
                     playState = PlayState.ENDED
                     updatePlaybackUi()
                     tvPlayStatus.text = "播放结束，可以点重播。"
+                    updateLearnBar()
                 }
             },
             onStarted = {
@@ -1683,11 +1762,17 @@ class MainActivity : ModeActivity() {
         } else {
             disp("点一下开始录音，再点一下结束并翻译。")
         }
-        findViewById<TextView>(R.id.tv_home_status).text =
-            disp("选好方向后按对应按钮说话，松手或再点一下即翻译。")
+        findViewById<TextView>(R.id.tv_home_status).text = disp(
+            if (homeMode == "learn") {
+                "按住按钮说话，松手翻译并播放。"
+            } else {
+                "选好方向后按对应按钮说话，松手或再点一下即翻译。"
+            }
+        )
         val palette = Theme.palette(this)
         findViewById<TextView>(R.id.tv_translation_hint).setTextColor(palette.muted)
         findViewById<TextView>(R.id.tv_home_status).setTextColor(palette.muted)
+        updateLearnBar()
     }
 
     private fun initSettings() {
@@ -1794,6 +1879,22 @@ class MainActivity : ModeActivity() {
         findViewById<TextView>(R.id.tv_translation_title).setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f * scale)
         findViewById<TextView>(R.id.tv_translation_hint).setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f * scale)
         switchFace.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f * scale)
+        findViewById<TextView>(R.id.tv_learn_banner_location).setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f * scale)
+        findViewById<TextView>(R.id.tv_learn_banner_title).setTextSize(TypedValue.COMPLEX_UNIT_SP, 34f * scale)
+        findViewById<TextView>(R.id.tv_learn_banner_sub).setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f * scale)
+        findViewById<TextView>(R.id.tv_learn_banner_tag).setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f * scale)
+        tvLearnHoldTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f * scale)
+        tvLearnHoldSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f * scale)
+        tvDailyDate.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f * scale)
+        btnDailyPlay.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f * scale)
+        findViewById<TextView>(R.id.tv_daily_header).setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f * scale)
+        findViewById<TextView>(R.id.tv_daily_mandarin_label).setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f * scale)
+        findViewById<TextView>(R.id.tv_challenge_title).setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f * scale)
+        findViewById<TextView>(R.id.tv_daily_progress).setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f * scale)
+        findViewById<TextView>(R.id.tv_challenge_action).setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f * scale)
+        findViewById<TextView>(R.id.tv_glossary_title).setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f * scale)
+        findViewById<TextView>(R.id.tv_social_title).setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f * scale)
+        findViewById<TextView>(R.id.tv_culture_title).setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f * scale)
         tvHomeStatus.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f * scale)
         intArrayOf(R.id.tv_direction_yue, R.id.tv_direction_zh).forEach {
             findViewById<TextView>(it).setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f * scale)
@@ -1864,6 +1965,40 @@ class MainActivity : ModeActivity() {
             text = disp("需要选择已有录音或输入文字？点这里")
             setTextColor(accent)
         }
+        // 粤学首页固定文案：展示层繁简转换与主题色同步
+        findViewById<TextView>(R.id.tv_learn_banner_location).apply {
+            text = disp("广州 · 西关骑楼"); setTextColor(accent)
+        }
+        findViewById<TextView>(R.id.tv_learn_banner_title).apply {
+            text = disp("粤学模式"); setTextColor(palette.title)
+        }
+        findViewById<TextView>(R.id.tv_learn_banner_sub).apply {
+            text = disp("每日一句，边听边学。"); setTextColor(strong)
+        }
+        findViewById<TextView>(R.id.tv_learn_banner_tag).apply {
+            text = disp("西关乡音"); setTextColor(muted)
+        }
+        findViewById<TextView>(R.id.tv_daily_header).apply {
+            text = disp("每日一句"); setTextColor(accent)
+        }
+        findViewById<TextView>(R.id.tv_daily_mandarin_label).apply {
+            text = disp("普通话"); setTextColor(muted)
+        }
+        findViewById<TextView>(R.id.tv_challenge_title).apply {
+            text = disp("听音挑战"); setTextColor(palette.title)
+        }
+        findViewById<TextView>(R.id.tv_challenge_action).apply {
+            text = disp("开始练习"); setTextColor(accent)
+        }
+        findViewById<TextView>(R.id.tv_glossary_title).apply {
+            text = disp("粤语梗百科"); setTextColor(strong)
+        }
+        findViewById<TextView>(R.id.tv_social_title).apply {
+            text = disp("粤语社交翻译官"); setTextColor(strong)
+        }
+        findViewById<TextView>(R.id.tv_culture_title).apply {
+            text = disp("广府文化与粤语"); setTextColor(strong)
+        }
         // 场景卡标题在展示层做繁简转换，原始数据不动
         sceneTitles.forEach { it.text = disp(it.text.toString()); it.setTextColor(strong) }
 
@@ -1914,6 +2049,8 @@ class MainActivity : ModeActivity() {
         renderRecordOptions()
         renderDirectionOptions()
         refreshHomeRecordLabels()
+        learnBannerImageBox.layoutParams.height =
+            (resources.displayMetrics.widthPixels / 1.9f).toInt()
         applyTheme()
     }
 

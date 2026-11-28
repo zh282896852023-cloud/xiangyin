@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 听音挑战耳机小方底：浅绿 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@color/xiguan_selected" />
+    <corners android:radius="8dp" />
+</shape>

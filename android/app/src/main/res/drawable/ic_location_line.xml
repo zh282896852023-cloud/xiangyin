@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 定位线性图标：墨绿 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="14dp"
+    android:height="14dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="@color/xiguan_primary"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="1.8"
+        android:pathData="M12,21 C12,21 19,15.2 19,10 A7,7 0 1,0 5,10 C5,15.2 12,21 12,21 Z" />
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="@color/xiguan_primary"
+        android:strokeWidth="1.8"
+        android:pathData="M9.4,10 A2.6,2.6 0 1,0 14.6,10 A2.6,2.6 0 1,0 9.4,10" />
+</vector>
