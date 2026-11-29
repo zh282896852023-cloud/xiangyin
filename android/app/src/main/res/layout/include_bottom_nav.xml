@@ -157,8 +157,9 @@
                 android:id="@+id/icon_profile"
                 android:layout_width="24dp"
                 android:layout_height="24dp"
-                android:contentDescription="@string/nav_profile"
-                android:src="@drawable/ic_profile" />
+                android:contentDescription="@string/nav_settings"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_settings_civic" />
         </LinearLayout>
 
         <TextView
@@ -168,7 +169,7 @@
             android:layout_marginTop="3dp"
             android:includeFontPadding="false"
             android:maxLines="1"
-            android:text="@string/nav_profile"
+            android:text="@string/nav_settings"
             android:textColor="@color/xiguan_muted"
             android:textSize="11sp" />
     </LinearLayout>
