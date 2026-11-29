@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 扬声器线描图标：西关墨绿版本，用于「播放粤语」等次按钮 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="22dp"
+    android:height="22dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="@color/xiguan_primary"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="1.8"
+        android:pathData="M4,9.5 H7 L11,6 V18 L7,14.5 H4 Z" />
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="@color/xiguan_primary"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="1.8"
+        android:pathData="M14.4,9.2 C15.6,10.5 15.6,13.5 14.4,14.8 M17.2,6.6 C19.7,8.7 19.7,15.3 17.2,17.4" />
+</vector>

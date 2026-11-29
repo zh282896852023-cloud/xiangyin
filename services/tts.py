@@ -170,6 +170,7 @@ def synthesize(text: str, language: str) -> dict:
     }
 
     try:
+        generation_started = time.perf_counter()
         resp = requests.post(
             _tts_endpoint(),
             headers={
@@ -179,6 +180,7 @@ def synthesize(text: str, language: str) -> dict:
             json=payload,
             timeout=_TIMEOUT_SECONDS,
         )
+        generation_ms = round((time.perf_counter() - generation_started) * 1000, 1)
     except requests.Timeout:
         return {"ok": False, "error": "TTS 请求超时，请稍后重试"}
     except requests.ConnectionError:
@@ -203,7 +205,9 @@ def synthesize(text: str, language: str) -> dict:
         return {"ok": False, "error": "TTS 返回结果中缺少 output.audio.url"}
 
     try:
+        download_started = time.perf_counter()
         audio_resp = requests.get(audio_url, timeout=_TIMEOUT_SECONDS)
+        download_ms = round((time.perf_counter() - download_started) * 1000, 1)
     except requests.Timeout:
         return {"ok": False, "error": "音频下载超时，请稍后重试"}
     except requests.ConnectionError:
@@ -222,10 +226,20 @@ def synthesize(text: str, language: str) -> dict:
     filename = f"tts_{time.strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:8]}{extension}"
 
     try:
+        save_started = time.perf_counter()
         _TTS_DIR.mkdir(parents=True, exist_ok=True)
         audio_path = _TTS_DIR / filename
         audio_path.write_bytes(audio_bytes)
+        save_ms = round((time.perf_counter() - save_started) * 1000, 1)
     except OSError:
         return {"ok": False, "error": "音频保存到本地失败"}
 
-    return {"ok": True, "audio_path": str(audio_path)}
+    return {
+        "ok": True,
+        "audio_path": str(audio_path),
+        "timing_ms": {
+            "generation_request_ms": generation_ms,
+            "audio_download_ms": download_ms,
+            "save_ms": save_ms,
+        },
+    }

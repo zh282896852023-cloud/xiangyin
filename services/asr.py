@@ -7,6 +7,7 @@
 import base64
 import mimetypes
 import os
+import time
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -71,6 +72,7 @@ def transcribe(audio_path: str, language: str = "yue") -> dict:
     lang = language.strip() or _DEFAULT_LANGUAGE
 
     path = Path(audio_path).expanduser()
+    read_started = time.perf_counter()
     try:
         if not path.exists():
             return {"ok": False, "error": f"音频文件不存在：{audio_path}"}
@@ -88,6 +90,7 @@ def transcribe(audio_path: str, language: str = "yue") -> dict:
     data_uri = f"data:{_mime_type(path)};base64,{base64.b64encode(audio_bytes).decode('ascii')}"
     if len(data_uri.encode("utf-8")) > _MAX_AUDIO_BYTES:
         return {"ok": False, "error": "音频编码后超过 10MB 限制，请压缩或截短后重试"}
+    prepare_ms = round((time.perf_counter() - read_started) * 1000, 1)
 
     api_key = os.getenv("DASHSCOPE_API_KEY")
     if not api_key:
@@ -106,17 +109,29 @@ def transcribe(audio_path: str, language: str = "yue") -> dict:
     ]
 
     try:
+        client_started = time.perf_counter()
         client = OpenAI(api_key=api_key, base_url=base_url, timeout=_TIMEOUT_SECONDS)
+        client_create_ms = round((time.perf_counter() - client_started) * 1000, 1)
+        request_started = time.perf_counter()
         response = client.chat.completions.create(
             model=model,
             messages=messages,
             stream=False,
             extra_body={"asr_options": {"language": lang}},
         )
+        request_ms = round((time.perf_counter() - request_started) * 1000, 1)
         result = (response.choices[0].message.content or "").strip()
         if not result:
             return {"ok": False, "error": "模型返回内容为空，请确认音频中有清晰人声"}
-        return {"ok": True, "text": result}
+        return {
+            "ok": True,
+            "text": result,
+            "timing_ms": {
+                "prepare_ms": prepare_ms,
+                "client_create_ms": client_create_ms,
+                "request_ms": request_ms,
+            },
+        }
     except APITimeoutError:
         return {"ok": False, "error": "请求超时，请检查网络后重试"}
     except APIConnectionError:

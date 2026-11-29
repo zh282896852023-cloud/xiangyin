@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 西关骑楼：青瓦屋檐 + 廊柱，仅作预览卡右侧低对比度插画 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="120dp"
+    android:height="80dp"
+    android:viewportWidth="120"
+    android:viewportHeight="80">
+    <!-- 后墙 / 纸纹底色 -->
+    <path
+        android:fillColor="@color/learn_illustration_light"
+        android:pathData="M6,30 Q60,6 114,30 L114,74 L6,74 Z" />
+    <!-- 瓦檐 -->
+    <path
+        android:fillColor="@color/learn_accent"
+        android:pathData="M4,34 Q60,8 116,34 L116,40 Q60,16 4,40 Z" />
+    <!-- 檐下瓦当纹 -->
+    <path
+        android:strokeColor="@color/learn_accent_dark"
+        android:strokeWidth="1.2"
+        android:fillColor="@android:color/transparent"
+        android:pathData="M20,40 L20,44 M32,40 L32,45 M44,40 L44,44 M56,40 L56,45 M68,40 L68,44 M80,40 L80,45 M92,40 L92,44 M104,40 L104,45" />
+    <!-- 廊柱 -->
+    <path
+        android:fillColor="@color/learn_border"
+        android:pathData="M24,46 L30,46 L30,74 L24,74 Z M60,46 L66,46 L66,74 L60,74 Z M94,46 L100,46 L100,74 L94,74 Z" />
+    <!-- 地面线 -->
+    <path
+        android:strokeColor="@color/learn_divider"
+        android:strokeWidth="1.2"
+        android:pathData="M6,74 L114,74" />
+    <!-- 小灯笼 -->
+    <path
+        android:fillColor="@color/civic_accent"
+        android:pathData="M55,50 C51,50 50,53 50,55 C50,58 51,61 55,61 C59,61 60,58 60,55 C60,53 59,50 55,50 Z" />
+</vector>
