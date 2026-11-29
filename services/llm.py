@@ -8,6 +8,7 @@ import json
 import os
 import time
 from pathlib import Path
+from typing import Any, Dict, List
 
 from dotenv import load_dotenv
 from openai import (
@@ -18,6 +19,8 @@ from openai import (
     OpenAI,
     RateLimitError,
 )
+
+from .client import get_client
 
 # 项目根目录的 .env（services/ 的上一级），不受启动目录影响
 _ENV_PATH = Path(__file__).resolve().parents[1] / ".env"
@@ -297,3 +300,19 @@ def cantonese_social_styles(text: str) -> dict:
         return {"ok": False, "error": f"模型服务返回异常（HTTP {exc.status_code}）"}
     except Exception as exc:  # 兜底，避免异常泄漏到调用方
         return {"ok": False, "error": f"生成粤语双风格文本失败：{type(exc).__name__}"}
+
+
+_CHAT_SYSTEM_PROMPT = (
+    "你是「乡音无界」的方言文化助手。"
+    "请用简洁、友好的中文回答，帮助用户了解各地方言、解释方言表达或进行普通话与方言之间的转换。"
+)
+
+
+def chat(messages: List[Dict[str, Any]], temperature: float = 0.7) -> str:
+    """传入对话消息列表，返回模型回复文本。"""
+    completion = get_client().chat.completions.create(
+        model=os.getenv("LLM_MODEL", _DEFAULT_MODEL),
+        messages=[{"role": "system", "content": _CHAT_SYSTEM_PROMPT}, *messages],
+        temperature=temperature,
+    )
+    return (completion.choices[0].message.content or "").strip()

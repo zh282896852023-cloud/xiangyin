@@ -25,7 +25,7 @@ from werkzeug.exceptions import NotFound, RequestEntityTooLarge
 
 from services.asr import transcribe
 from services.content import explain_notice, recognize_notice, social_translate
-from services.llm import cantonese_notice_summary, cantonese_social_styles, translate
+from services.llm import cantonese_notice_summary, cantonese_social_styles, chat, translate
 from services.memo import extract_memo
 from services.tts import synthesize
 
@@ -101,6 +101,26 @@ def index():
 def health():
     """健康检查：服务进程可用即返回 ok。"""
     return jsonify({"ok": True, "status": "healthy"})
+
+
+@app.get("/api/health")
+def api_health():
+    return jsonify(
+        status="ok",
+        llm_model=os.getenv("LLM_MODEL"),
+        asr_model=os.getenv("ASR_MODEL"),
+    )
+
+
+@app.post("/api/chat")
+def api_chat():
+    payload = request.get_json(silent=True) or {}
+    messages = payload.get("messages")
+    if not messages and payload.get("text"):
+        messages = [{"role": "user", "content": payload["text"]}]
+    if not isinstance(messages, list) or not messages:
+        return jsonify(error="缺少 messages 或 text 字段"), 400
+    return jsonify(reply=chat(messages))
 
 
 @app.errorhandler(RequestEntityTooLarge)
