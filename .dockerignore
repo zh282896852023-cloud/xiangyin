@@ -1,0 +1,11 @@
+.git
+.venv
+.env
+__pycache__
+*.pyc
+android
+screenshots
+docs
+data
+.trae
+.trae-html-share-packages

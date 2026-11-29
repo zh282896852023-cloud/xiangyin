@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: xiangyin-demo
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: DASHSCOPE_API_KEY
+        sync: false
+      - key: DASHSCOPE_BASE_URL
+        value: https://dashscope.aliyuncs.com/compatible-mode/v1
+      - key: DASHSCOPE_REGION
+        value: cn-beijing
+      - key: LLM_MODEL
+        value: qwen3.8-flash
+      - key: ASR_MODEL
+        value: qwen3-asr-flash
+      - key: TTS_MODEL
+        value: qwen3-tts-flash-realtime
+      - key: CANTONESE_VOICE
+        value: Kiki
+      - key: MANDARIN_VOICE
+        value: Serena
