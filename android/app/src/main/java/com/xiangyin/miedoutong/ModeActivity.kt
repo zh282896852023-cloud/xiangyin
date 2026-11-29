@@ -173,12 +173,23 @@ abstract class ModeActivity : Activity() {
         view: View,
         label: String,
         promptAudio: Int,
+        showButtonConfirmation: Boolean = true,
         action: () -> Unit,
     ) {
         view.contentDescription = "$label。粤伴生活需两次点击，粤学模式点一次"
         view.setOnClickListener {
-            if (confirmAction(view, label, promptAudio)) action()
+            if (confirmAction(view, label, promptAudio, showButtonConfirmation)) action()
         }
+    }
+
+    /** 底部导航首次轻点只播放提示，不能追加确认文字而挤动图标下方的标签。 */
+    internal fun bindNavigationAction(
+        view: View,
+        label: String,
+        promptAudio: Int,
+        action: () -> Unit,
+    ) {
+        bindAction(view, label, promptAudio, showButtonConfirmation = false, action = action)
     }
 
     /** 返回 true 才执行原功能；第一次点击只显示确认状态并播放粤语提示。 */

@@ -136,6 +136,8 @@ class MainActivity : ModeActivity() {
     private val sceneTitles = mutableListOf<TextView>()
 
     private var currentPage = 0
+    private var phrasesParentPage: Int? = null
+    private var phrasesReturnToActivity = false
     private var bindingSettings = false
     private var faceMode = false
     private var lastSource = ""
@@ -273,6 +275,13 @@ class MainActivity : ModeActivity() {
         initNavigation()
         initPhraseFilters()
         initHistoryTabs()
+        phrasesReturnToActivity = intent.getBooleanExtra(EXTRA_PHRASES_UP, false)
+        bindAction(
+            findViewById(R.id.btn_back),
+            "返回上一级",
+            R.raw.prompt_back,
+            showButtonConfirmation = false,
+        ) { navigateBackFromPhrases() }
         applyTheme()
 
         history = HistoryStore.load(this)
@@ -282,11 +291,12 @@ class MainActivity : ModeActivity() {
         showPage(intent.getIntExtra(EXTRA_PAGE, 0).coerceIn(0, 3))
     }
 
-    /** 从二级页底部导航回到首页时复用当前实例并定位页签。 */
+    /** 其他二级页导航复用当前实例；常用语由新实例打开以保留来源页。 */
     override fun onNewIntent(intent: Intent?) {
         super.onNewIntent(intent)
         intent ?: return
         setIntent(intent)
+        phrasesReturnToActivity = intent.getBooleanExtra(EXTRA_PHRASES_UP, false)
         showPage(intent.getIntExtra(EXTRA_PAGE, 0).coerceIn(0, 3))
     }
 
@@ -379,7 +389,7 @@ class MainActivity : ModeActivity() {
 
     private fun initNavigation() {
         val navIds = intArrayOf(R.id.nav_home, R.id.nav_phrases, R.id.nav_history, R.id.nav_profile)
-        val labels = arrayOf("首页", "常用语", "历史", "我的")
+        val labels = arrayOf("首页", "常用语", "历史", "设置")
         val prompts = intArrayOf(
             R.raw.prompt_nav_home,
             R.raw.prompt_nav_phrases,
@@ -387,21 +397,25 @@ class MainActivity : ModeActivity() {
             R.raw.prompt_nav_profile,
         )
         for (index in navIds.indices) {
-            bindAction(findViewById(navIds[index]), labels[index], prompts[index]) {
+            // 导航首次轻点只播放提示，不改写标签；追加确认文字会改变测宽并导致可见文字左移。
+            bindNavigationAction(findViewById(navIds[index]), disp(labels[index]), prompts[index]) {
                 if (recording) {
                     cancelRecording("切换页面，已结束本次录音。")
                 }
+                if (index != currentPage) phrasesReturnToActivity = false
                 showPage(index)
             }
         }
     }
 
     private fun showPage(index: Int) {
+        if (index == 1 && currentPage != 1) phrasesParentPage = currentPage
         clearPendingAction()
         currentPage = index
         // 「我的」保留自己的品牌页头，其余页共用固定顶部品牌栏。
         appHeader.visibility = if (index == 3) View.GONE else View.VISIBLE
         val pageIds = intArrayOf(R.id.page_home, R.id.page_phrases, R.id.page_history, R.id.page_profile)
+        val navIds = intArrayOf(R.id.nav_home, R.id.nav_phrases, R.id.nav_history, R.id.nav_profile)
         val iconIds = intArrayOf(R.id.icon_home, R.id.icon_phrases, R.id.icon_history, R.id.icon_profile)
         val labelIds = intArrayOf(R.id.label_home, R.id.label_phrases, R.id.label_history, R.id.label_profile)
         val labelStrings = intArrayOf(R.string.nav_home, R.string.nav_phrases, R.string.nav_history, R.string.nav_profile)
@@ -424,7 +438,12 @@ class MainActivity : ModeActivity() {
             } else {
                 null
             }
+            findViewById<View>(navIds[i]).contentDescription =
+                disp("${getString(labelStrings[i])}。粤伴生活需两次点击，粤学模式点一次")
             findViewById<ImageView>(iconIds[i]).apply {
+                // 可点击的导航根视图统一提供名称，图标仅作装饰，避免读屏重复朗读。
+                contentDescription = null
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                 imageTintList = ColorStateList.valueOf(color)
                 isSelected = selected
             }
@@ -435,6 +454,31 @@ class MainActivity : ModeActivity() {
                 isSelected = selected
             }
         }
+        updatePhrasesBackButton()
+    }
+
+    private fun updatePhrasesBackButton() {
+        val back = findViewById<View>(R.id.btn_back)
+        val hasParent = phrasesReturnToActivity || phrasesParentPage != null
+        back.visibility = if (currentPage == 1 && hasParent) View.VISIBLE else View.GONE
+        if (currentPage == 1 && hasParent) {
+            BackButton.bind(this, BackButton.Destination.UP, "返回")
+            back.contentDescription = disp("返回上一级。粤伴生活需两次点击，粤学模式点一次")
+        }
+    }
+
+    private fun navigateBackFromPhrases() {
+        if (currentPage == 1 && !phrasesReturnToActivity && phrasesParentPage != null) {
+            showPage(phrasesParentPage!!)
+        } else {
+            // 独立来源页或无来源记录时，沿用系统原有的一级返回。
+            super.onBackPressed()
+        }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        navigateBackFromPhrases()
     }
 
     private fun navColor(selected: Boolean): Int {
@@ -564,8 +608,10 @@ class MainActivity : ModeActivity() {
                 sub = "译文已生成，正在朗读"
             }
             else -> {
-                title = "按住说话"
-                sub = "松手翻译并播放"
+                // 粤学模式只有一个录音条，必须显示当前方向，避免说错语言
+                val zhToYue = resolveInitialDirection() == "zh2yue"
+                title = if (zhToYue) "按住说普通话" else "按住讲粤语"
+                sub = if (zhToYue) "松手翻成粤语并播放" else "松手翻成普通话并播放"
             }
         }
         tvLearnHoldTitle.text = disp(title)
@@ -689,7 +735,9 @@ class MainActivity : ModeActivity() {
 
                 MotionEvent.ACTION_CANCEL -> {
                     waitingHint = false
-                    if (recording && !tapMode) cancelRecording("已取消本次录音。")
+                    // 小米等系统的长按文字识别会在按住 2 秒左右拦截手势并发出 CANCEL，
+                    // 此时已经录到有效人声，直接提交而不是丢弃。
+                    if (recording && !tapMode) stopAndProcess()
                     true
                 }
 
@@ -1985,6 +2033,10 @@ class MainActivity : ModeActivity() {
             applyMode()
             applyTheme()
             refreshProfilePreview()
+        } else if (homeMode == "learn") {
+            // 从「我的」改完预设方向返回时，让粤学录音条立即按新方向录音
+            bindLearnHold()
+            refreshHomeRecordLabels()
         }
         applyDisplayPrefs()
         if (homeMode == "learn" && ::tvDailyYue.isInitialized) renderDaily()
@@ -2024,6 +2076,7 @@ class MainActivity : ModeActivity() {
 
     companion object {
         const val EXTRA_PAGE = "page_index"
+        const val EXTRA_PHRASES_UP = "phrases_return_to_previous"
         private const val REQUEST_MIC = 3001
         private const val MAX_RECORD_MS = 30_000L
     }

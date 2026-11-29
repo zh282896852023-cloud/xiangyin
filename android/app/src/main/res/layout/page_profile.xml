@@ -145,7 +145,8 @@
                         android:id="@+id/tab_icon_display"
                         android:layout_width="20dp"
                         android:layout_height="20dp"
-                        android:contentDescription="@string/nav_profile"
+                        android:contentDescription="@null"
+                        android:importantForAccessibility="no"
                         android:src="@drawable/ic_tab_book" />
 
                     <TextView
@@ -189,7 +190,8 @@
                         android:id="@+id/tab_icon_record"
                         android:layout_width="20dp"
                         android:layout_height="20dp"
-                        android:contentDescription="@string/nav_profile"
+                        android:contentDescription="@null"
+                        android:importantForAccessibility="no"
                         android:src="@drawable/ic_tab_mic" />
 
                     <TextView

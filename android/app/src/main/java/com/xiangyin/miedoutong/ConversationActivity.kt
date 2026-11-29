@@ -219,7 +219,8 @@ class ConversationActivity : ModeActivity() {
                 }
                 MotionEvent.ACTION_CANCEL -> {
                     waitingHint = false
-                    if (recording && !tapMode) cancelRecording()
+                    // 系统长按拦截会发 CANCEL，已录到的内容仍要提交
+                    if (recording && !tapMode) stopAndUpload()
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {

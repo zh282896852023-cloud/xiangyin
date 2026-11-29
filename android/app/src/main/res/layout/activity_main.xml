@@ -17,6 +17,13 @@
         android:paddingEnd="16dp"
         android:paddingBottom="8dp">
 
+        <include
+            android:id="@+id/btn_back"
+            layout="@layout/include_back_button"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:visibility="gone" />
+
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

@@ -107,10 +107,10 @@ object PageChrome {
     /** 二级页底部导航：四项统一跳回首页对应页签，「首页」标记为当前入口。 */
     fun bindBottomNav(activity: Activity, selectedIndex: Int = 0) {
         val items = listOf(
-            intArrayOf(R.id.nav_home, R.id.icon_home, R.id.label_home, R.id.nav_home_pill, R.string.nav_home, 0),
-            intArrayOf(R.id.nav_phrases, R.id.icon_phrases, R.id.label_phrases, R.id.nav_phrases_pill, R.string.nav_phrases, 1),
-            intArrayOf(R.id.nav_history, R.id.icon_history, R.id.label_history, R.id.nav_history_pill, R.string.nav_history, 2),
-            intArrayOf(R.id.nav_profile, R.id.icon_profile, R.id.label_profile, R.id.nav_profile_pill, R.string.nav_profile, 3),
+            intArrayOf(R.id.nav_home, R.id.icon_home, R.id.label_home, R.id.nav_home_pill, R.string.nav_home, 0, R.raw.prompt_nav_home),
+            intArrayOf(R.id.nav_phrases, R.id.icon_phrases, R.id.label_phrases, R.id.nav_phrases_pill, R.string.nav_phrases, 1, R.raw.prompt_nav_phrases),
+            intArrayOf(R.id.nav_history, R.id.icon_history, R.id.label_history, R.id.nav_history_pill, R.string.nav_history, 2, R.raw.prompt_nav_history),
+            intArrayOf(R.id.nav_profile, R.id.icon_profile, R.id.label_profile, R.id.nav_profile_pill, R.string.nav_profile, 3, R.raw.prompt_nav_profile),
         )
         val contrast = Prefs.highContrast(activity)
         val selectedColor = if (contrast) Color.BLACK else activity.getColor(R.color.xiguan_primary)
@@ -136,14 +136,29 @@ object PageChrome {
                 else -> activity.getDrawable(R.drawable.bg_xiguan_nav_pill)
             }
             root.contentDescription = if (selected) "$text，当前入口" else text
-            root.setOnClickListener {
+            val openPage = {
                 val intent = android.content.Intent(activity, MainActivity::class.java)
                     .putExtra(MainActivity.EXTRA_PAGE, item[5])
-                    .addFlags(
+                if (item[5] == 1) {
+                    // 常用语需要保留来源页，返回时才能退一级，而不是被 CLEAR_TOP 清掉。
+                    intent.putExtra(MainActivity.EXTRA_PHRASES_UP, true)
+                } else {
+                    intent.addFlags(
                         android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP or
                             android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP
                     )
+                }
                 activity.startActivity(intent)
+            }
+            if (activity is ModeActivity) {
+                activity.bindNavigationAction(root, text, item[6]) { openPage() }
+                root.contentDescription = if (selected) {
+                    "$text，当前入口。粤伴生活需两次点击，粤学模式点一次"
+                } else {
+                    "$text。粤伴生活需两次点击，粤学模式点一次"
+                }
+            } else {
+                root.setOnClickListener { openPage() }
             }
         }
     }

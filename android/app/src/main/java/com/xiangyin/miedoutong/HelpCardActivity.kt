@@ -1,7 +1,6 @@
 package com.xiangyin.miedoutong
 
 import android.app.Activity
-import android.content.Intent
 import android.os.Bundle
 import android.util.TypedValue
 import android.view.View
@@ -28,10 +27,7 @@ class HelpCardActivity : ModeActivity() {
         }
 
         setContentView(R.layout.activity_help_card)
-        BackButton.bind(
-            this,
-            if (urgent != null) BackButton.Destination.UP else BackButton.Destination.HOME,
-        )
+        BackButton.bind(this, BackButton.Destination.UP)
         val scale = Prefs.fontScale(this)
         val contrast = Prefs.highContrast(this)
         player.speechRate = Prefs.speechRate(this)
@@ -53,16 +49,8 @@ class HelpCardActivity : ModeActivity() {
             }
         }
         bindAction(findViewById(R.id.btn_back), "返回", R.raw.prompt_back) {
-            if (urgent != null) {
-                finish()
-            } else {
-                // 常用语里的原求助卡维持返回首页行为
-                startActivity(
-                    Intent(this, MainActivity::class.java)
-                        .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                )
-                finish()
-            }
+            // 无论来自常用语还是紧急求助，都只结束当前详情并回到来源页。
+            finish()
         }
 
         if (urgent != null) {
