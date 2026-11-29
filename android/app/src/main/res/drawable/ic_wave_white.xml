@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 录音条右侧声波：白色 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="34dp"
+    android:height="22dp"
+    android:viewportWidth="34"
+    android:viewportHeight="22">
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M2,8.5 H4 A1,1 0 0,1 5,9.5 V12.5 A1,1 0 0,1 4,13.5 H2 A1,1 0 0,1 1,12.5 V9.5 A1,1 0 0,1 2,8.5 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M8,5.5 H10 A1,1 0 0,1 11,6.5 V15.5 A1,1 0 0,1 10,16.5 H8 A1,1 0 0,1 7,15.5 V6.5 A1,1 0 0,1 8,5.5 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M14,2.5 H16 A1,1 0 0,1 17,3.5 V18.5 A1,1 0 0,1 16,19.5 H14 A1,1 0 0,1 13,18.5 V3.5 A1,1 0 0,1 14,2.5 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M20,6.5 H22 A1,1 0 0,1 23,7.5 V14.5 A1,1 0 0,1 22,15.5 H20 A1,1 0 0,1 19,14.5 V7.5 A1,1 0 0,1 20,6.5 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M26,9 H28 A1,1 0 0,1 29,10 V12 A1,1 0 0,1 28,13 H26 A1,1 0 0,1 25,12 V10 A1,1 0 0,1 26,9 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M31,8 H32 A0.8,0.8 0 0,1 32.8,8.8 V13.2 A0.8,0.8 0 0,1 32,14 H31 A0.8,0.8 0 0,1 30.2,13.2 V8.8 A0.8,0.8 0 0,1 31,8 Z" />
+</vector>

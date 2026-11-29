@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 西关骑楼纹样：仅作页头右侧低透明度装饰，不承载信息 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="150dp"
+    android:height="104dp"
+    android:viewportWidth="170"
+    android:viewportHeight="120">
+    <!-- 屋顶 -->
+    <path
+        android:fillColor="#33185844"
+        android:pathData="M4,32 L85,6 L166,32 L166,37 L85,12 L4,37 Z" />
+    <path
+        android:strokeColor="#40185844"
+        android:strokeWidth="1.6"
+        android:fillColor="@android:color/transparent"
+        android:pathData="M26,26 L85,9 L144,26 M40,22 L85,10 M85,10 L130,22" />
+    <!-- 楼层横线 -->
+    <path
+        android:strokeColor="#40185844"
+        android:strokeWidth="1.6"
+        android:fillColor="@android:color/transparent"
+        android:pathData="M16,44 H154 M16,82 H154 M16,112 H154" />
+    <!-- 二层拱窗 -->
+    <path
+        android:strokeColor="#4D185844"
+        android:strokeWidth="2.6"
+        android:strokeLineCap="round"
+        android:fillColor="@android:color/transparent"
+        android:pathData="M28,80 V58 A15,15 0 0 1 58,58 V80 M70,80 V58 A15,15 0 0 1 100,58 V80 M112,80 V58 A15,15 0 0 1 142,58 V80" />
+    <!-- 立柱 -->
+    <path
+        android:strokeColor="#4D185844"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:fillColor="@android:color/transparent"
+        android:pathData="M16,44 V112 M64,44 V112 M106,44 V112 M154,44 V112 M28,44 V52 M58,44 V52 M70,44 V52 M100,44 V52 M112,44 V52 M142,44 V52" />
+    <!-- 首层拱廊 -->
+    <path
+        android:strokeColor="#4D185844"
+        android:strokeWidth="2.6"
+        android:strokeLineCap="round"
+        android:fillColor="@android:color/transparent"
+        android:pathData="M34,112 V96 A12,12 0 0 1 58,96 V112 M76,112 V96 A12,12 0 0 1 100,96 V112 M118,112 V96 A12,12 0 0 1 142,96 V112" />
+    <!-- 栏杆 -->
+    <path
+        android:strokeColor="#33185844"
+        android:strokeWidth="1.4"
+        android:fillColor="@android:color/transparent"
+        android:pathData="M20,88 H150 M24,84 V92 M36,84 V92 M48,84 V92 M60,84 V92 M72,84 V92 M84,84 V92 M96,84 V92 M108,84 V92 M120,84 V92 M132,84 V92 M144,84 V92" />
+</vector>

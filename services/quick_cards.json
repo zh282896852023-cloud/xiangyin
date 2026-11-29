@@ -1,0 +1,113 @@
+{
+  "version": 1,
+  "note": "示例内容，全部待团队确认；目前没有任何真实录音。audio 为相对固定卡片音频目录的预期文件名，文件放入目录后才会变为可用。status 仅供团队标记（pending_recording / recorded），代码只按文件是否真实存在判断可用性。",
+  "categories": [
+    {"id": "greeting", "title": "问候礼貌", "sort_order": 10},
+    {"id": "direction", "title": "问路出行", "sort_order": 20},
+    {"id": "shopping", "title": "购物付款", "sort_order": 30},
+    {"id": "medical", "title": "就医", "sort_order": 40},
+    {"id": "help", "title": "求助", "sort_order": 50}
+  ],
+  "cards": [
+    {
+      "id": "greet_01",
+      "category": "greeting",
+      "title": "问好",
+      "sort_order": 10,
+      "variants": {
+        "yue": {"text": "你好，早晨！", "audio": "greet_01_yue.wav", "status": "pending_recording"},
+        "zh": {"text": "你好，早上好！", "audio": "greet_01_zh.wav", "status": "pending_recording"}
+      }
+    },
+    {
+      "id": "greet_02",
+      "category": "greeting",
+      "title": "道谢",
+      "sort_order": 20,
+      "variants": {
+        "yue": {"text": "唔该晒！", "audio": "greet_02_yue.wav", "status": "pending_recording"},
+        "zh": {"text": "非常感谢！", "audio": "greet_02_zh.wav", "status": "pending_recording"}
+      }
+    },
+    {
+      "id": "dir_01",
+      "category": "direction",
+      "title": "找洗手间",
+      "sort_order": 30,
+      "variants": {
+        "yue": {"text": "请问洗手间喺边度？", "audio": "dir_01_yue.wav", "status": "pending_recording"},
+        "zh": {"text": "请问洗手间在哪里？", "audio": "dir_01_zh.wav", "status": "pending_recording"}
+      }
+    },
+    {
+      "id": "dir_02",
+      "category": "direction",
+      "title": "问地铁站",
+      "sort_order": 40,
+      "variants": {
+        "yue": {"text": "请问最近嘅地铁站点行？", "audio": "dir_02_yue.wav", "status": "pending_recording"},
+        "zh": {"text": "请问最近的地铁站怎么走？", "audio": "dir_02_zh.wav", "status": "pending_recording"}
+      }
+    },
+    {
+      "id": "shop_01",
+      "category": "shopping",
+      "title": "问价格",
+      "sort_order": 50,
+      "variants": {
+        "yue": {"text": "呢个几多钱？", "audio": "shop_01_yue.wav", "status": "pending_recording"},
+        "zh": {"text": "这个多少钱？", "audio": "shop_01_zh.wav", "status": "pending_recording"}
+      }
+    },
+    {
+      "id": "shop_02",
+      "category": "shopping",
+      "title": "扫码付款",
+      "sort_order": 60,
+      "variants": {
+        "yue": {"text": "我想用手机扫码俾钱，可以吗？", "audio": "shop_02_yue.wav", "status": "pending_recording"},
+        "zh": {"text": "我想用手机扫码付款，可以吗？", "audio": "shop_02_zh.wav", "status": "pending_recording"}
+      }
+    },
+    {
+      "id": "med_01",
+      "category": "medical",
+      "title": "挂号",
+      "sort_order": 70,
+      "variants": {
+        "yue": {"text": "唔该，我想挂号睇医生。", "audio": "med_01_yue.wav", "status": "pending_recording"},
+        "zh": {"text": "您好，我想挂号看医生。", "audio": "med_01_zh.wav", "status": "pending_recording"}
+      }
+    },
+    {
+      "id": "med_02",
+      "category": "medical",
+      "title": "身体不适",
+      "sort_order": 80,
+      "variants": {
+        "yue": {"text": "我觉得头晕，成个人唔舒服。", "audio": "med_02_yue.wav", "status": "pending_recording"},
+        "zh": {"text": "我觉得头晕，浑身不舒服。", "audio": "med_02_zh.wav", "status": "pending_recording"}
+      }
+    },
+    {
+      "id": "help_01",
+      "category": "help",
+      "title": "请对方说慢一点",
+      "sort_order": 90,
+      "variants": {
+        "yue": {"text": "唔好意思，我听唔明，可唔可以讲慢啲？", "audio": "help_01_yue.wav", "status": "pending_recording"},
+        "zh": {"text": "不好意思，我没听明白，可以说慢一点吗？", "audio": "help_01_zh.wav", "status": "pending_recording"}
+      }
+    },
+    {
+      "id": "help_02",
+      "category": "help",
+      "title": "紧急求助",
+      "sort_order": 100,
+      "variants": {
+        "yue": {"text": "唔该你帮我叫救护车！", "audio": "help_02_yue.wav", "status": "pending_recording"},
+        "zh": {"text": "麻烦您帮我叫救护车！", "audio": "help_02_zh.wav", "status": "pending_recording"}
+      }
+    }
+  ]
+}

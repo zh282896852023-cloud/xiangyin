@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="26dp"
+    android:height="26dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- 满洲窗格 -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#4A463C"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="1.6"
+        android:pathData="M4,4 H20 V16 H12 L8,20.5 V16 H4 Z" />
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#4A463C"
+        android:strokeWidth="1.6"
+        android:pathData="M4,10 H20 M12,4 V16" />
+</vector>

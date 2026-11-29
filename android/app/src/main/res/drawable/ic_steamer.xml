@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 广式早茶：竹蒸笼 + 蒸汽，仅作预览卡右侧低对比度插画 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="120dp"
+    android:height="80dp"
+    android:viewportWidth="120"
+    android:viewportHeight="80">
+    <!-- 蒸汽 -->
+    <path
+        android:strokeColor="@color/civic_illustration_light"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:fillColor="@android:color/transparent"
+        android:pathData="M52,18 C48,12 56,8 52,2 M68,20 C72,14 64,10 68,4 M60,14 C56,10 64,6 60,0" />
+    <!-- 笼身 -->
+    <path
+        android:fillColor="@color/civic_illustration_light"
+        android:pathData="M24,36 Q60,28 96,36 L96,56 Q60,64 24,56 Z" />
+    <!-- 笼盖 -->
+    <path
+        android:fillColor="@color/civic_illustration"
+        android:pathData="M20,34 Q60,24 100,34 L100,38 Q60,28 20,38 Z" />
+    <!-- 竹篾横纹 -->
+    <path
+        android:strokeColor="@color/civic_accent"
+        android:strokeWidth="1.4"
+        android:fillColor="@android:color/transparent"
+        android:pathData="M26,44 Q60,40 94,44 M26,50 Q60,46 94,50" />
+    <!-- 竖竹纹 -->
+    <path
+        android:strokeColor="@color/civic_accent_dark"
+        android:strokeWidth="1"
+        android:fillColor="@android:color/transparent"
+        android:pathData="M36,36 L36,56 M48,34 L48,58 M72,34 L72,58 M84,36 L84,56" />
+    <!-- 底座 -->
+    <path
+        android:fillColor="@color/civic_accent_dark"
+        android:pathData="M30,56 Q60,62 90,56 L90,60 Q60,66 30,60 Z" />
+</vector>
