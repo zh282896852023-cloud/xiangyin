@@ -297,8 +297,7 @@ def api_pipeline():
     target = _canonical_lang(request.form.get("target_lang") or "zh")
     if source is None or target is None:
         return _failure("仅支持粤语（yue）与普通话（zh）之间的转换", "input", 400)
-    if source == target:
-        return _failure("源语言与目标语言不能相同", "input", 400)
+    # 源/目标相同（如粤语→粤语）时保留原话并以对应音色播报，不走改写。
 
     suffix = _safe_suffix(audio.filename)
     fd, tmp_path = tempfile.mkstemp(suffix=suffix)
@@ -339,16 +338,21 @@ def api_pipeline():
                 "asr_text": asr_text, "timing_ms": dict(timing),
             }
 
-            stage_started = time.perf_counter()
-            llm_result = translate(asr_text, source, target)
-            timing["translate_total_ms"] = round((time.perf_counter() - stage_started) * 1000, 1)
-            if not llm_result.get("ok"):
-                yield {
-                    "type": "error", "ok": False, "stage": "translate", "_status": 502,
-                    "error": llm_result.get("error") or "文本转换失败",
-                }
-                return
-            translated_text = llm_result.get("text") or ""
+            if source == target:
+                # 同语言：保留说话人原意与用词，直接用识别文本做后续播报。
+                translated_text = asr_text
+                timing["translate_total_ms"] = 0.0
+            else:
+                stage_started = time.perf_counter()
+                llm_result = translate(asr_text, source, target)
+                timing["translate_total_ms"] = round((time.perf_counter() - stage_started) * 1000, 1)
+                if not llm_result.get("ok"):
+                    yield {
+                        "type": "error", "ok": False, "stage": "translate", "_status": 502,
+                        "error": llm_result.get("error") or "文本转换失败",
+                    }
+                    return
+                translated_text = llm_result.get("text") or ""
             yield {
                 "type": "translation", "ok": True, "request_id": request_id,
                 "asr_text": asr_text, "translated_text": translated_text,

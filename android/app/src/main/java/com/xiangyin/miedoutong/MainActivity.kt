@@ -71,6 +71,9 @@ class MainActivity : ModeActivity() {
     private lateinit var btnHoldLearn: View
     private lateinit var tvLearnHoldTitle: TextView
     private lateinit var tvLearnHoldSub: TextView
+    private lateinit var btnHoldLearnYue: View
+    private lateinit var tvLearnHoldTitleYue: TextView
+    private lateinit var tvLearnHoldSubYue: TextView
     private lateinit var tvDailyDate: TextView
 
     // 全局品牌栏 / 常用语筛选 / 历史标签
@@ -339,6 +342,9 @@ class MainActivity : ModeActivity() {
         btnHoldLearn = findViewById(R.id.btn_hold_learn)
         tvLearnHoldTitle = findViewById(R.id.tv_learn_hold_title)
         tvLearnHoldSub = findViewById(R.id.tv_learn_hold_sub)
+        btnHoldLearnYue = findViewById(R.id.btn_hold_learn_yue)
+        tvLearnHoldTitleYue = findViewById(R.id.tv_learn_hold_title_yue)
+        tvLearnHoldSubYue = findViewById(R.id.tv_learn_hold_sub_yue)
         tvDailyDate = findViewById(R.id.tv_daily_date)
 
         profileTvBrand = findViewById(R.id.profile_tv_brand)
@@ -367,7 +373,7 @@ class MainActivity : ModeActivity() {
 
     private fun initNavigation() {
         val navIds = intArrayOf(R.id.nav_home, R.id.nav_phrases, R.id.nav_history, R.id.nav_profile)
-        val labels = arrayOf("首页", "常用语", "历史", "我的")
+        val labels = arrayOf("首页", "常用语", "历史", "设置")
         val prompts = intArrayOf(
             R.raw.prompt_nav_home,
             R.raw.prompt_nav_phrases,
@@ -392,7 +398,7 @@ class MainActivity : ModeActivity() {
         val pageIds = intArrayOf(R.id.page_home, R.id.page_phrases, R.id.page_history, R.id.page_profile)
         val iconIds = intArrayOf(R.id.icon_home, R.id.icon_phrases, R.id.icon_history, R.id.icon_profile)
         val labelIds = intArrayOf(R.id.label_home, R.id.label_phrases, R.id.label_history, R.id.label_profile)
-        val labelStrings = intArrayOf(R.string.nav_home, R.string.nav_phrases, R.string.nav_history, R.string.nav_profile)
+        val labelStrings = intArrayOf(R.string.nav_home, R.string.nav_phrases, R.string.nav_history, R.string.nav_settings)
         val pillIds = intArrayOf(
             R.id.nav_home_pill, R.id.nav_phrases_pill, R.id.nav_history_pill, R.id.nav_profile_pill
         )
@@ -422,6 +428,22 @@ class MainActivity : ModeActivity() {
                 typeface = if (selected) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
                 isSelected = selected
             }
+        }
+        applySettingsNav(index == 3)
+    }
+
+    /** 底部「设置」齿轮：按当前模式换用砖红/浅绿齿轮，保留图片自身配色（不做 tint）。 */
+    private fun applySettingsNav(selected: Boolean) {
+        val civic = homeMode == "civic"
+        findViewById<ImageView>(R.id.icon_profile).apply {
+            setImageResource(if (civic) R.drawable.ic_settings_civic else R.drawable.ic_settings_learn)
+            imageTintList = null
+            isSelected = selected
+        }
+        findViewById<TextView>(R.id.label_profile).apply {
+            text = disp(getString(R.string.nav_settings))
+            setTextColor(navColor(selected))
+            typeface = if (selected) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
         }
     }
 
@@ -517,6 +539,7 @@ class MainActivity : ModeActivity() {
         findViewById<View>(R.id.btn_help).visibility = if (civic) View.VISIBLE else View.GONE
         learnBanner.visibility = if (civic) View.GONE else View.VISIBLE
         btnHoldLearn.visibility = if (civic) View.GONE else View.VISIBLE
+        btnHoldLearnYue.visibility = if (civic) View.GONE else View.VISIBLE
         findViewById<View>(R.id.card_hold_yue).visibility = if (civic) View.VISIBLE else View.GONE
         findViewById<View>(R.id.card_hold_zh).visibility = if (civic) View.VISIBLE else View.GONE
         findViewById<View>(R.id.tv_translation_hint).visibility = if (civic) View.VISIBLE else View.GONE
@@ -524,46 +547,62 @@ class MainActivity : ModeActivity() {
             bindLearnHold()
             renderDaily()
         }
+        applySettingsNav(currentPage == 3)
         refreshHomeRecordLabels()
     }
 
     private fun bindLearnHold() {
         if (!::btnHoldLearn.isInitialized) return
-        attachHold(btnHoldLearn, resolveInitialDirection())
+        // 粤学首页两个入口：普通话→粤语译文；粤语→保留说话人原意与用词，以粤语音色播报
+        attachHold(btnHoldLearn, "zh2yue")
+        attachHold(btnHoldLearnYue, "yue2yue")
         updateLearnBar()
     }
 
-    /** 学习首页录音条：文案与底色跟随录音、翻译、播放的真实状态。 */
+    /** 粤学首页录音条：普通话 / 粤语两条入口，文案与底色跟随本次操作的真实状态。 */
     private fun updateLearnBar(processing: Boolean = false) {
         if (!::tvLearnHoldTitle.isInitialized || homeMode != "learn") return
+        renderLearnBar(btnHoldLearn, tvLearnHoldTitle, tvLearnHoldSub, "zh2yue", "普通话", processing)
+        renderLearnBar(btnHoldLearnYue, tvLearnHoldTitleYue, tvLearnHoldSubYue, "yue2yue", "粤语", processing)
+    }
+
+    private fun renderLearnBar(
+        bar: View,
+        titleTv: TextView,
+        subTv: TextView,
+        dir: String,
+        lang: String,
+        processing: Boolean,
+    ) {
         val hold = Prefs.recordMode(this) == "hold"
+        val active = direction == dir
         val title: String
         val sub: String
         when {
-            processing -> {
+            processing && active -> {
                 title = "正在翻译…"
                 sub = "正在识别并生成译文，请稍候"
             }
-            recording -> {
+            recording && active -> {
                 title = if (hold) "松开结束" else "再点一下结束"
                 sub = "正在听，最多 30 秒"
             }
-            playState == PlayState.PLAYING -> {
+            playState == PlayState.PLAYING && active -> {
                 title = "正在播放…"
                 sub = "译文已生成，正在朗读"
             }
             else -> {
-                title = if (hold) "按住说话" else "点按说话"
-                sub = if (hold) "松手翻译并播放" else "再点一下结束并翻译"
+                title = if (hold) "按住说$lang" else "点按说$lang"
+                sub = if (hold) "松手翻成粤语并播放" else "点按结束后翻成粤语并播放"
             }
         }
-        tvLearnHoldTitle.text = disp(title)
-        tvLearnHoldSub.text = disp(sub)
-        btnHoldLearn.contentDescription = disp("$title，$sub")
-        if (recording) {
-            btnHoldLearn.background = Theme.rect(this, Theme.palette(this).accentDark, 10)
+        titleTv.text = disp(title)
+        subTv.text = disp(sub)
+        bar.contentDescription = disp("$title，$sub")
+        if (recording && active) {
+            bar.background = Theme.rect(this, Theme.palette(this).accentDark, 10)
         } else {
-            btnHoldLearn.setBackgroundResource(R.drawable.bg_learn_record_bar)
+            bar.setBackgroundResource(R.drawable.bg_learn_record_bar)
         }
     }
 
@@ -977,7 +1016,11 @@ class MainActivity : ModeActivity() {
         val textMs = textShownAt - processStartedAt
         lastSource = asrText.ifBlank { "（没有识别到清晰人声）" }
         lastTranslated = translatedText.ifBlank { "（没有返回译文）" }
-        lastDirectionLabel = if (dir == "zh2yue") "普通话 → 粤语" else "粤语 → 普通话"
+        lastDirectionLabel = when (dir) {
+            "zh2yue" -> "普通话 → 粤语"
+            "yue2yue" -> "粤语 · 原话播报"
+            else -> "粤语 → 普通话"
+        }
         Prefs.setLastDirection(this, dir)
 
         // 原始数据保留；展示时按繁简偏好转换
@@ -1017,9 +1060,17 @@ class MainActivity : ModeActivity() {
         updateLearnBar()
     }
 
-    private fun sourceOf(dir: String) = if (dir == "zh2yue") "zh" else "yue"
+    private fun sourceOf(dir: String) = when (dir) {
+        "zh2yue" -> "zh"
+        "yue2yue" -> "yue"
+        else -> "yue"
+    }
 
-    private fun targetOf(dir: String) = if (dir == "zh2yue") "yue" else "zh"
+    private fun targetOf(dir: String) = when (dir) {
+        "zh2yue" -> "yue"
+        "yue2yue" -> "yue"
+        else -> "zh"
+    }
 
     private fun updateResultMode() {
         normalResult.visibility = if (faceMode) View.GONE else View.VISIBLE
@@ -1766,7 +1817,11 @@ class MainActivity : ModeActivity() {
         }
         findViewById<TextView>(R.id.tv_home_status).text = disp(
             if (homeMode == "learn") {
-                "按住按钮说话，松手翻译并播放。"
+                if (Prefs.recordMode(this) == "hold") {
+                    "按住「说普通话」或「说粤语」，松手翻成粤语并播放。"
+                } else {
+                    "点「说普通话」或「说粤语」开始，结束后翻成粤语并播放。"
+                }
             } else {
                 "选好方向后按对应按钮说话，松手或再点一下即翻译。"
             }
@@ -1887,6 +1942,8 @@ class MainActivity : ModeActivity() {
         findViewById<TextView>(R.id.tv_learn_banner_tag).setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f * scale)
         tvLearnHoldTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f * scale)
         tvLearnHoldSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f * scale)
+        tvLearnHoldTitleYue.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f * scale)
+        tvLearnHoldSubYue.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f * scale)
         tvDailyDate.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f * scale)
         btnDailyPlay.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f * scale)
         findViewById<TextView>(R.id.tv_daily_header).setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f * scale)

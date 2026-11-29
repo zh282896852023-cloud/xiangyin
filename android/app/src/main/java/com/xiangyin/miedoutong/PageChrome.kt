@@ -60,6 +60,11 @@ object PageChrome {
             .setTextColor(activity.getColor(if (xiguan) R.color.xiguan_primary else R.color.paper_accent))
         // 模式切换后立即换成对应模式的返回图标，标题与按钮位置不变。
         BackButton.bind(activity, BackButton.Destination.HOME, backLabel)
+        // 底部「设置」齿轮随模式即时切换（保留素材自身配色，不做 tint）。
+        (activity.findViewById<View>(R.id.icon_profile) as? android.widget.ImageView)?.let { gear ->
+            gear.setImageResource(if (civic) R.drawable.ic_settings_civic else R.drawable.ic_settings_learn)
+            gear.imageTintList = null
+        }
     }
 
     private fun switchMode(
@@ -102,7 +107,7 @@ object PageChrome {
             intArrayOf(R.id.nav_home, R.id.icon_home, R.id.label_home, R.id.nav_home_pill, R.string.nav_home, 0),
             intArrayOf(R.id.nav_phrases, R.id.icon_phrases, R.id.label_phrases, R.id.nav_phrases_pill, R.string.nav_phrases, 1),
             intArrayOf(R.id.nav_history, R.id.icon_history, R.id.label_history, R.id.nav_history_pill, R.string.nav_history, 2),
-            intArrayOf(R.id.nav_profile, R.id.icon_profile, R.id.label_profile, R.id.nav_profile_pill, R.string.nav_profile, 3),
+            intArrayOf(R.id.nav_profile, R.id.icon_profile, R.id.label_profile, R.id.nav_profile_pill, R.string.nav_settings, 3),
         )
         val contrast = Prefs.highContrast(activity)
         val selectedColor = if (contrast) Color.BLACK else activity.getColor(R.color.xiguan_primary)
@@ -116,9 +121,17 @@ object PageChrome {
             val selected = item[5] == selectedIndex
             icon.contentDescription = null
             icon.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            icon.imageTintList = android.content.res.ColorStateList.valueOf(
-                if (selected) selectedColor else normalColor
-            )
+            if (item[5] == 3) {
+                // 「设置」齿轮：按模式换用砖红 / 浅绿素材，保留图片自身配色，不做 tint。
+                val civic = Prefs.mode(activity) == "civic"
+                icon.setImageResource(if (civic) R.drawable.ic_settings_civic else R.drawable.ic_settings_learn)
+                icon.imageTintList = null
+                icon.scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+            } else {
+                icon.imageTintList = android.content.res.ColorStateList.valueOf(
+                    if (selected) selectedColor else normalColor
+                )
+            }
             label.text = text
             label.setTextColor(if (selected) selectedColor else normalColor)
             label.typeface = if (selected) Typeface.DEFAULT_BOLD else Typeface.DEFAULT

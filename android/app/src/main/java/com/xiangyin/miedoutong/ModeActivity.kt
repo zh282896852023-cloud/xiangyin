@@ -10,6 +10,7 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 
@@ -73,7 +74,7 @@ abstract class ModeActivity : Activity() {
         }
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.END or Gravity.CENTER_VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
         }
         bar.addView(
             row,
@@ -81,6 +82,33 @@ abstract class ModeActivity : Activity() {
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT,
             ),
+        )
+        // 左上角统一品牌：小羊 Logo + 咩都通（与首页及各功能页品牌栏保持一致）。
+        val logo = ImageView(this).apply {
+            setImageResource(R.drawable.logo_miedutong_sheep_online)
+            adjustViewBounds = true
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            contentDescription = null
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        row.addView(logo, LinearLayout.LayoutParams(dp(34), LinearLayout.LayoutParams.WRAP_CONTENT))
+        val brand = TextView(this).apply {
+            text = ChineseConvert.apply(getString(R.string.app_name), Prefs.script(this@ModeActivity))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f * scale)
+            setTextColor(getColor(R.color.app_primary_dark))
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            setPadding(dp(7), 0, 0, 0)
+        }
+        row.addView(
+            brand,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ),
+        )
+        row.addView(
+            View(this),
+            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
         )
         val civic = modeButton("粤伴生活", 15f * scale)
         val learn = modeButton("粤学模式", 15f * scale)
