@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#225a4c">
+    <title>咩都通</title>
+    <script>try { document.documentElement.dataset.mode = localStorage.getItem("meyeh-mode") === "learning" ? "learning" : "companion"; } catch (e) { document.documentElement.dataset.mode = "companion"; }</script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=16">
+    <link rel="manifest" href="{{ url_for('static', filename='manifest.webmanifest') }}">
+    <script src="{{ url_for('static', filename='app.js') }}?v=16" defer></script>
+</head>
+<body>
+    <header class="header">
+        <div class="logo">
+            <img class="logo-icon" src="{{ url_for('static', filename='images/logo-mark.png') }}" alt="" aria-hidden="true">
+            <div><h2>咩都通</h2><span>粤语生活与学习助手</span></div>
+        </div>
+        <nav class="app-nav" aria-label="主导航">
+            <button type="button" class="nav-item active" data-view="chat" aria-current="page"><img class="nav-icon" src="/static/icons/nav-home.png" alt="">首页</button>
+            <button type="button" class="nav-item" data-view="phrases"><img class="nav-icon" src="/static/icons/nav-phrases.png" alt="">常用语</button>
+            <button type="button" class="nav-item" data-view="history"><img class="nav-icon" src="/static/icons/nav-history.png" alt="">历史</button>
+            <button type="button" class="nav-item" data-view="settings"><img class="nav-icon" src="/static/icons/nav-user.png" alt="">我的</button>
+        </nav>
+        <div class="mode-switch" role="group" aria-label="选择模式">
+            <button type="button" class="active" data-mode="companion" aria-pressed="true">粤伴生活</button>
+            <button type="button" data-mode="learning" aria-pressed="false">粤学模式</button>
+        </div>
+    </header>
+
+    <main class="container">
+        <section class="view active" id="view-chat" aria-label="首页">
+            <section class="hero scene-hero">
+                <p class="scene-loc"><svg class="scene-pin" width="12" height="14" viewBox="0 0 12 14" aria-hidden="true"><path d="M6 0a6 6 0 0 0-6 6c0 4.2 6 8 6 8s6-3.8 6-8a6 6 0 0 0-6-6zm0 8.2A2.2 2.2 0 1 1 6 3.8a2.2 2.2 0 0 1 0 4.4z" fill="currentColor"/></svg><span id="scene-loc-text">广州 · 西关</span></p>
+                <div class="scene-title-row">
+                    <h1 id="mode-title">粤伴生活</h1>
+                    <span class="scene-seal" aria-hidden="true">西关</span>
+                </div>
+                <p id="mode-subtitle" class="scene-subtitle">听粤语、讲需要，办事好开口。</p>
+                <p class="scene-note">西关乡音</p>
+                <span class="scene-hero-art" aria-hidden="true"></span>
+            </section>
+
+            <section id="companion-home">
+                <div class="home-actions">
+                    <button type="button" class="translate-entry" data-feature="translate">
+                        <span class="entry-eyebrow"><span class="entry-dot" aria-hidden="true"></span>语音翻译</span>
+                        <strong class="entry-title">按住说话</strong>
+                        <span class="entry-desc">粤语与普通话互译，松开即可听译文。</span>
+                        <span class="entry-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+                        <span class="entry-mic" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24"><path d="M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zm7 8a1 1 0 1 0-2 0 5 5 0 0 1-10 0 1 1 0 1 0-2 0 7 7 0 0 0 6 6.92V20H8.5a1 1 0 1 0 0 2h7a1 1 0 1 0 0-2H13v-2.08A7 7 0 0 0 19 11z" fill="currentColor"/></svg></span>
+                    </button>
+                    <button type="button" class="help-entry" data-feature="help">
+                        <span class="entry-eyebrow"><span class="entry-dot" aria-hidden="true"></span>快捷求助</span>
+                        <strong class="entry-title">需要帮助</strong>
+                        <span class="entry-desc">选一句求助话，读给身边人听。</span>
+                        <span class="entry-arrow" aria-hidden="true">→</span>
+                    </button>
+                </div>
+
+                <h2 class="scene-heading">生活场景</h2>
+                <div class="scene-grid" aria-label="生活场景">
+                    <button type="button" class="scene-card" data-feature="notice">
+                        <img class="scene-icon" src="/static/icons/feature-notice.svg" alt="">
+                        <span class="scene-arrow" aria-hidden="true">↗</span>
+                        <strong>拍照听通知</strong>
+                        <span class="scene-desc">拍张照片，听粤语读通知</span>
+                    </button>
+                    <button type="button" class="scene-card" data-feature="hospital">
+                        <img class="scene-icon" src="/static/icons/feature-hospital.svg" alt="">
+                        <span class="scene-arrow" aria-hidden="true">↗</span>
+                        <strong>医院沟通</strong>
+                        <span class="scene-desc">说清不适，听懂医生的话</span>
+                    </button>
+                    <button type="button" class="scene-card" data-feature="shopping">
+                        <img class="scene-icon" src="/static/icons/feature-shopping.svg" alt="">
+                        <span class="scene-arrow" aria-hidden="true">↗</span>
+                        <strong>买菜购物</strong>
+                        <span class="scene-desc">问价钱、名称和斤两</span>
+                    </button>
+                    <button type="button" class="scene-card" data-feature="travel">
+                        <img class="scene-icon" src="/static/icons/feature-travel.svg" alt="">
+                        <span class="scene-arrow" aria-hidden="true">↗</span>
+                        <strong>出行问路</strong>
+                        <span class="scene-desc">问方向、坐车和落车</span>
+                    </button>
+                </div>
+
+                <div class="page-bar">
+                    <span class="page-bar-path"><span class="home-glyph" aria-hidden="true"></span>粤伴生活 / 首页</span>
+                    <button type="button" class="page-bar-link" data-feature="translate">面对面翻译 →</button>
+                </div>
+
+                <section class="workspace tool-panel feature-panel" id="notice-panel" hidden>
+                    <div class="panel-grid notice-grid">
+                        <section class="panel-card">
+                            <div class="panel-card-head">
+                                <span class="panel-card-title"><img class="panel-mini-icon" src="/static/icons/feature-notice.svg" alt="">通知原图</span>
+                                <span class="panel-card-hint">照片预览</span>
+                            </div>
+                            <div class="notice-photo">
+                                <img id="notice-preview" alt="已选择的通知图片" hidden>
+                                <p class="notice-photo-empty">拍一张通知，<br>或从电脑选图</p>
+                                <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
+                            </div>
+                            <div class="notice-photo-actions">
+                                <label class="ghost-button file-button" for="notice-image">拍一张</label>
+                                <label class="ghost-button file-button" for="notice-image">从电脑选图</label>
+                            </div>
+                            <input type="file" id="notice-image" accept="image/*" capture="environment">
+                            <p id="notice-image-name" class="file-name">尚未选择图片</p>
+                        </section>
+                        <section class="panel-card">
+                            <div class="panel-card-head">
+                                <span class="panel-card-title"><span class="panel-doc-icon" aria-hidden="true"></span>识别结果</span>
+                                <button type="button" class="text-button" id="notice-edit">修改</button>
+                            </div>
+                            <p class="field-label">通知原文</p>
+                            <textarea id="notice-text" rows="5" maxlength="4000" placeholder="识别后的通知原文会显示在这里，也可以直接输入。"></textarea>
+                            <div class="panel-actions">
+                                <button type="button" class="primary-button" id="notice-ocr" disabled>识别图片文字</button>
+                                <button type="button" class="primary-button" id="notice-explain" disabled>生成粤语播报</button>
+                            </div>
+                            <p id="notice-ocr-status" role="status"></p>
+                            <p id="notice-explain-status" role="status"></p>
+                            <div class="yue-box">
+                                <p class="field-label">粤语播报</p>
+                                <p id="notice-yue">识别完成后，这里会生成通俗粤语讲解。</p>
+                            </div>
+                            <div id="notice-result" hidden>
+                                <dl class="notice-facts">
+                                    <div><dt>时间</dt><dd id="notice-time">未说明</dd></div>
+                                    <div><dt>地点</dt><dd id="notice-location">未说明</dd></div>
+                                    <div><dt>金额</dt><dd id="notice-amount">未说明</dd></div>
+                                </dl>
+                                <h3 class="sub-heading">注意事项（均有原文依据）</h3>
+                                <ul id="notice-notes"></ul>
+                            </div>
+                            <div class="notice-play-row">
+                                <button type="button" class="voice-button primary-voice" id="notice-play" data-lang="yue" data-text="">听粤语</button>
+                                <div class="waveform" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+                                <span class="notice-duration">0:00</span>
+                            </div>
+                        </section>
+                    </div>
+                </section>
+
+                <section class="workspace tool-panel feature-panel" id="hospital-panel" hidden>
+                    <div class="mode-layout">
+                        <aside class="panel-card mode-side">
+                            <p class="side-head"><img class="panel-mini-icon" src="/static/icons/feature-hospital.svg" alt="">选择沟通方式</p>
+                            <div class="mode-list" id="hosp-modes">
+                                <button type="button" class="mode-item active" data-hosp-mode="express"><span class="mode-item-dot" aria-hidden="true"></span><span class="mode-item-body"><strong>表达不适</strong><small>选择常用说法</small></span><span class="mode-item-arrow" aria-hidden="true">›</span></button>
+                                <button type="button" class="mode-item" data-hosp-mode="listen"><span class="mode-item-dot" aria-hidden="true"></span><span class="mode-item-body"><strong>听医生讲</strong><small>医生的话变成粤语</small></span><span class="mode-item-arrow" aria-hidden="true">›</span></button>
+                                <button type="button" class="mode-item" data-hosp-mode="tell"><span class="mode-item-dot" aria-hidden="true"></span><span class="mode-item-body"><strong>我想告诉医生</strong><small>粤语转成普通话</small></span><span class="mode-item-arrow" aria-hidden="true">›</span></button>
+                            </div>
+                        </aside>
+                        <section class="panel-card mode-main">
+                            <p class="mode-tag" id="hosp-tag">表达不适</p>
+                            <div class="chip-row" id="hosp-chips"></div>
+                            <div class="phrase-display">
+                                <p class="field-label">粤语</p>
+                                <p class="phrase-yue" id="hosp-yue"></p>
+                                <p class="field-label">普通话</p>
+                                <p class="phrase-zh" id="hosp-zh"></p>
+                            </div>
+                            <div class="phrase-actions">
+                                <button type="button" class="voice-button primary-voice" id="hosp-play" data-lang="zh" data-text="">听普通话</button>
+                                <button type="button" class="secondary-button" id="hosp-big">放大给医生看</button>
+                            </div>
+                        </section>
+                    </div>
+                </section>
+
+                <section class="workspace tool-panel feature-panel" id="shopping-panel" hidden>
+                    <div class="mode-layout">
+                        <aside class="panel-card mode-side shopping-side">
+                            <p class="side-head"><img class="panel-mini-icon" src="/static/icons/feature-shopping.svg" alt="">街头常用语</p>
+                            <div class="shopping-art" aria-hidden="true"><img src="/static/icons/feature-shopping.svg" alt=""></div>
+                            <div class="shop-tabs">
+                                <button type="button" class="shop-tab active" data-shop="price">问价格</button>
+                                <button type="button" class="shop-tab" data-shop="name">问名称</button>
+                                <button type="button" class="shop-tab" data-shop="weight">问斤两</button>
+                            </div>
+                            <p class="side-hint">选择想问的内容，听对应的粤语。</p>
+                        </aside>
+                        <section class="panel-card mode-main">
+                            <p class="mode-tag" id="shop-tag">问价格</p>
+                            <p class="field-label">粤语</p>
+                            <p class="phrase-yue" id="shop-yue"></p>
+                            <p class="jyutping" id="shop-jyutping"></p>
+                            <div class="phrase-zh-box">
+                                <p class="field-label">普通话</p>
+                                <p class="phrase-zh" id="shop-zh"></p>
+                            </div>
+                            <div class="phrase-actions">
+                                <button type="button" class="voice-button primary-voice" id="shop-play-yue" data-lang="yue" data-text="">听粤语</button>
+                                <button type="button" class="voice-button" id="shop-play-zh" data-lang="zh" data-text="">听普通话</button>
+                            </div>
+                        </section>
+                    </div>
+                </section>
+
+                <section class="workspace tool-panel feature-panel" id="travel-panel" hidden>
+                    <div class="mode-layout">
+                        <aside class="panel-card mode-side travel-side">
+                            <p class="side-head"><img class="panel-mini-icon" src="/static/icons/feature-travel.svg" alt="">说目的地</p>
+                            <div class="travel-art" aria-hidden="true"><img src="/static/icons/feature-travel.svg" alt=""></div>
+                            <h3 class="travel-dest">我要去医院。</h3>
+                            <p class="travel-dest-yue"><span class="field-label">粤语</span><span>我想去医院。</span></p>
+                            <button type="button" class="voice-button primary-voice" id="travel-play-dest" data-lang="yue" data-text="我想去醫院。">播放目的地</button>
+                        </aside>
+                        <section class="panel-card mode-main">
+                            <p class="mode-tag">公交和地铁</p>
+                            <ul class="travel-list" id="travel-list"></ul>
+                        </section>
+                    </div>
+                </section>
+
+                <section class="workspace tool-panel feature-panel" id="help-panel" hidden>
+                    <div class="mode-layout">
+                        <aside class="panel-card mode-side">
+                            <p class="side-head">我想请对方</p>
+                            <div class="mode-list" id="help-list"></div>
+                        </aside>
+                        <section class="panel-card help-card">
+                            <p class="help-card-head">求助语音卡</p>
+                            <p class="field-label light">粤语</p>
+                            <p class="help-yue" id="help-yue-inline"></p>
+                            <p class="field-label light">普通话</p>
+                            <p class="help-zh" id="help-zh-inline"></p>
+                            <div class="phrase-actions">
+                                <button type="button" class="help-play" id="help-play-inline">听普通话</button>
+                                <button type="button" class="help-big" id="help-big-inline">放大给对方看</button>
+                            </div>
+                            <span class="help-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+                        </section>
+                    </div>
+                </section>
+
+                <section class="workspace tool-panel feature-panel" id="translate-panel" hidden>
+                    <div class="face-layout">
+                        <section class="face-side">
+                            <div class="face-head"><span class="face-who">我</span><em>粤语输入</em></div>
+                            <div class="face-row">
+                                <p class="field-label">粤语原话</p>
+                                <p class="face-text" id="face-yue-original">唔該，呢度有冇人坐？</p>
+                                <button type="button" class="speak-mini" data-speak="face-yue-original" data-lang="yue" data-idle-label="听">听</button>
+                            </div>
+                            <div class="face-row">
+                                <p class="field-label">普通话译文</p>
+                                <p class="face-text" id="face-yue-translated">请问，这里有人坐吗？</p>
+                                <button type="button" class="speak-mini" data-speak="face-yue-translated" data-lang="zh" data-idle-label="听">听</button>
+                            </div>
+                            <audio id="face-audio-yue" hidden></audio>
+                            <button type="button" class="hold-button face-hold" id="face-record-yue">按住说粤语</button>
+                            <p class="record-status" id="face-status-yue" role="status">按住说粤语，松开后显示普通话译文。</p>
+                        </section>
+                        <section class="face-side face-other">
+                            <div class="face-head"><span class="face-who">对方</span><em>普通话输入</em></div>
+                            <div class="face-row">
+                                <p class="field-label">普通话原话</p>
+                                <p class="face-text" id="face-zh-original">没人坐，您坐吧。</p>
+                                <button type="button" class="speak-mini" data-speak="face-zh-original" data-lang="zh" data-idle-label="听">听</button>
+                            </div>
+                            <div class="face-row">
+                                <p class="field-label">粤语译文</p>
+                                <p class="face-text" id="face-zh-translated">冇人坐，你坐啦。</p>
+                                <button type="button" class="speak-mini" data-speak="face-zh-translated" data-lang="yue" data-idle-label="听">听</button>
+                            </div>
+                            <audio id="face-audio-zh" hidden></audio>
+                            <button type="button" class="hold-button face-hold" id="face-record-zh">按住说普通话</button>
+                            <p class="record-status" id="face-status-zh" role="status">按住说普通话，松开后显示粤语译文。</p>
+                        </section>
+                    </div>
+                </section>
+            </section>
+
+            <section id="learning-home" hidden>
+                <div class="learning-overview">
+                    <article class="workspace learning-card daily-card" id="daily-card">
+                        <div class="card-topline">
+                            <span class="card-kicker"><img class="card-kicker-icon" src="/static/icons/learn-listen.svg" alt="">每日一句</span>
+                            <span class="card-date" id="daily-date"></span>
+                        </div>
+                        <h2 id="daily-yue">早晨，今日好天呀。</h2>
+                        <p class="daily-jyutping" id="daily-jyutping">zou2 san4, gam1 jat6 hou2 tin1 aa3.</p>
+                        <p class="daily-zh"><span class="field-label">普通话</span><span id="daily-zh">早上好，今天天气很好。</span></p>
+                        <div class="daily-foot">
+                            <span class="daily-scene"><span class="field-label">常用场景</span><span id="daily-scene">早上遇见邻居、朋友时打招呼。</span></span>
+                            <button type="button" class="voice-button" id="daily-play" data-lang="yue" data-text="早晨，今日好天呀。">听粤语</button>
+                        </div>
+                        <button type="button" class="text-button daily-detail-entry" data-learning-target="daily-card">查看每日一句 →</button>
+                    </article>
+                    <article class="workspace learning-card learning-translate-card">
+                        <div class="card-topline">
+                            <span class="card-kicker"><img class="card-kicker-icon" src="/static/icons/control-switch.svg" alt="">语音翻译</span>
+                            <span class="face-switch"><span>面对面</span><span class="switch-track" aria-hidden="true"><i></i></span></span>
+                        </div>
+                        <div class="translate-direction"><span>粤语</span><span class="direction-swap" aria-hidden="true">⇄</span><span>普通话</span></div>
+                        <button type="button" class="translate-strip young-translate-entry" data-learning-target="workspace">
+                            <img class="strip-mic" src="/static/icons/control-mic.svg" alt="">
+                            <span class="strip-label">按住说话</span>
+                            <span class="strip-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+                        </button>
+                        <div class="translate-foot">
+                            <span>松开后翻译并播放</span>
+                            <button type="button" class="text-button" data-learning-target="workspace">上传录音</button>
+                        </div>
+                    </article>
+                </div>
+                <div class="learning-section-heading"><h2>学习练习</h2><p>选一个入口，边听边练。</p></div>
+                <div class="learning-shortcuts" aria-label="学习入口">
+                    <button type="button" data-learning-target="quiz-card"><img src="/static/icons/learn-listen.svg" alt=""><span><strong>听音猜乡音</strong><small>听一句粤语，猜猜意思</small></span></button>
+                    <button type="button" data-learning-target="slang-card"><img src="/static/icons/learn-slang.svg" alt=""><span><strong>粤语梗百科</strong><small>看懂街坊常讲的地道表达</small></span></button>
+                    <button type="button" data-learning-target="social-card"><img src="/static/icons/learn-social.svg" alt=""><span><strong>粤语社交翻译官</strong><small>同一句话，换个场合讲</small></span></button>
+                    <button type="button" data-learning-target="culture-card"><img src="/static/icons/learn-culture.svg" alt=""><span><strong>广府文化与粤语</strong><small>早茶、粤剧与骑楼故事</small></span></button>
+                </div>
+                <div class="page-bar">
+                    <span class="page-bar-path"><span class="home-glyph" aria-hidden="true"></span>广州 · 西关乡音</span>
+                    <button type="button" class="page-bar-link" data-feature="help">需要帮助 →</button>
+                </div>
+                <article class="workspace learning-card" id="quiz-card"><h2>听音猜乡音</h2><p>从今天的每日一句开始，答完可继续练习。</p>
+                    <div class="quiz-layout">
+                        <section class="quiz-listen-panel" aria-label="听音播放区">
+                            <img class="quiz-listen-icon" src="/static/icons/learn-listen.svg" alt="">
+                            <h3>先听粤语</h3>
+                            <p>听清句子，再选出它的普通话意思。</p>
+                            <button type="button" class="primary-button" id="quiz-play">播放题目</button>
+                            <p class="streak">乡音打卡：连续 <strong id="study-streak">0</strong> 天 <span id="study-today"></span></p>
+                        </section>
+                        <section class="quiz-answer-panel" aria-label="答题区">
+                            <h3>你听到的是？</h3>
+                            <div class="quiz-options" id="quiz-options"></div>
+                            <p id="quiz-status" role="status"></p>
+                            <p id="quiz-explanation" class="quiz-explanation"></p>
+                            <button type="button" class="secondary-button" id="quiz-continue">继续练习</button>
+                        </section>
+                    </div>
+                </article>
+                <article class="workspace learning-card" id="slang-card">
+                    <h2>粤语梗百科</h2>
+                    <div class="slang-item"><h3>得闲饮茶</h3><p><strong>词义：</strong>有空一起喝茶，也常作礼貌性的“改天再聚”。</p><p><strong>例句：</strong>今日忙住，得闲饮茶啦。</p><p><strong>适用对象：</strong>熟人、朋友、邻居；不是正式赴约承诺。</p><button type="button" class="voice-button" data-lang="yue" data-text="今日忙住，得闲饮茶啦。">听示范发音</button></div>
+                    <div class="slang-item"><h3>唔该晒</h3><p><strong>词义：</strong>非常感谢，也可用于麻烦别人之后道谢。</p><p><strong>例句：</strong>你帮我攞嘢，唔该晒。</p><p><strong>适用对象：</strong>朋友、店员、提供帮助的人。</p><button type="button" class="voice-button" data-lang="yue" data-text="你帮我攞嘢，唔该晒。">听示范发音</button></div>
+                </article>
+                <article class="workspace learning-card" id="culture-card">
+                    <h2>广府文化与粤语</h2>
+                    <div id="culture-list" class="culture-list">
+                        <button type="button" data-culture="tea"><img src="https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=Realistic%20editorial%20photograph%20of%20traditional%20Cantonese%20morning%20tea%20in%20a%20Guangzhou%20teahouse%2C%20bamboo%20steamers%20filled%20with%20har%20gow%20shrimp%20dumplings%20and%20siu%20mai%2C%20small%20clay%20teapot%20and%20tea%20cups%2C%20warm%20morning%20window%20light%2C%20Lingnan%20wood%20screen%20in%20soft%20focus%2C%20appetizing%20natural%20colors%2C%20no%20people%2C%20no%20text%2C%20no%20watermark&image_size=landscape_4_3" alt="" loading="lazy"><span>广府早茶</span></button>
+                        <button type="button" data-culture="polite"><img src="https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=Realistic%20close-up%20editorial%20photograph%20of%20Cantonese%20tea%20etiquette%2C%20two%20fingers%20gently%20tapping%20the%20table%20beside%20a%20porcelain%20teacup%20to%20express%20thanks%20while%20another%20person%20pours%20tea%2C%20traditional%20Guangzhou%20teahouse%2C%20warm%20natural%20light%2C%20authentic%20Lingnan%20daily%20life%2C%20hands%20only%2C%20no%20text%2C%20no%20watermark&image_size=landscape_4_3" alt="" loading="lazy"><span>粤语礼貌用语</span></button>
+                        <button type="button" data-culture="opera"><img src="https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=Realistic%20editorial%20photograph%20of%20a%20Cantonese%20opera%20performer%20on%20stage%2C%20elaborate%20embroidered%20robe%20and%20ornate%20traditional%20headdress%2C%20expressive%20graceful%20pose%2C%20classic%20Guangdong%20opera%20stage%2C%20rich%20red%20and%20teal%20colors%2C%20cinematic%20theatrical%20lighting%2C%20no%20text%2C%20no%20watermark&image_size=landscape_4_3" alt="" loading="lazy"><span>粤剧</span></button>
+                        <button type="button" data-culture="arcade"><img src="https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=Realistic%20editorial%20photograph%20of%20historic%20qilou%20arcade%20shophouses%20in%20Guangzhou%2C%20continuous%20covered%20pedestrian%20walkway%2C%20elegant%20columns%20and%20arches%2C%20Lingnan%20architectural%20details%2C%20old%20street%20in%20soft%20morning%20daylight%2C%20a%20few%20distant%20pedestrians%2C%20no%20text%2C%20no%20watermark&image_size=landscape_4_3" alt="" loading="lazy"><span>骑楼</span></button>
+                    </div>
+                    <div id="culture-detail" hidden>
+                        <button type="button" class="secondary-button" id="culture-back">返回文化卡片</button>
+                        <h3 id="culture-title"></h3><p id="culture-intro"></p>
+                        <p class="culture-yue" id="culture-yue"></p><p id="culture-zh"></p>
+                        <button type="button" class="voice-button" id="culture-play">播放合成示范音</button>
+                        <p class="audio-pending">已校对音频待补，目前使用合成音预览。</p>
+                    </div>
+                </article>
+                <article class="workspace learning-card" id="social-card">
+                    <h2>粤语社交翻译官</h2>
+                    <div class="social-input-panel">
+                        <label for="social-input">输入一句普通话</label>
+                        <textarea id="social-input" rows="3" maxlength="300" placeholder="例如：谢谢你的帮助，改天请你吃饭。"></textarea>
+                        <button type="button" class="primary-button" id="social-submit">生成两种粤语表达</button>
+                        <p id="social-status" role="status"></p>
+                    </div>
+                    <div id="social-result" hidden>
+                        <div class="social-variant"><h3>朋友聊天</h3><p id="social-friend-yue"></p><p class="jyutping" id="social-friend-jyutping"></p><button type="button" class="voice-button" id="social-friend-play" data-lang="yue" data-text="">播放朋友聊天</button></div>
+                        <div class="social-variant"><h3>礼貌正式</h3><p id="social-polite-yue"></p><p class="jyutping" id="social-polite-jyutping"></p><button type="button" class="voice-button" id="social-polite-play" data-lang="yue" data-text="">播放礼貌正式</button></div>
+                    </div>
+                </article>
+            </section>
+
+            <section class="workspace" id="workspace">
+                <div class="section-heading"><div><h2>按住说话，松开翻译</h2><p>两种模式都可以使用，支持双向转换。</p></div></div>
+                <div class="direction-tabs">
+                    <button class="tab active" id="tab-cantonese" aria-pressed="true" aria-controls="panel-cantonese" type="button">粤语 → 普通话</button>
+                    <button class="tab" id="tab-mandarin" aria-pressed="false" aria-controls="panel-mandarin" type="button">普通话 → 粤语</button>
+                </div>
+                <section class="conversion-panel active" id="panel-cantonese">
+                    <div class="input-card">
+                        <div class="card-heading"><h3>粤语语音输入</h3><span>按住说话</span></div>
+                        <p>按住下面的按钮说粤语，松开后自动识别并转换成普通话。</p>
+                        <button type="button" class="hold-button" id="record-cantonese" aria-pressed="false" aria-describedby="record-status-cantonese">按住说粤语</button>
+                        <p id="record-status-cantonese" class="record-status" role="status">按住按钮说话，松手自动转换。</p>
+                        <details class="upload-fallback"><summary>上传已有录音（备用）</summary>
+                            <input type="file" id="audio-file" accept="audio/*" aria-describedby="file-name"><label class="upload-area" for="audio-file"><span class="upload-icon"><img src="/static/icons/control-upload.svg" alt=""></span><strong>点击选择音频文件</strong><span>支持常见音频格式</span></label>
+                            <p id="file-name" class="file-name">尚未选择文件</p>
+                            <button class="primary-button" id="convert-audio" type="button" disabled>开始语音转换</button><p id="audio-status" role="status"></p>
+                        </details>
+                    </div>
+                    <div class="result-card"><h3>转换结果</h3>
+                        <div class="result-item"><span>粤语识别文本</span><p id="recognized-text">等待语音识别……</p></div>
+                        <div class="result-item"><span>普通话转换结果</span><p id="translated-text">等待语言转换……</p></div>
+                        <button type="button" class="big-card-button" id="show-big-cantonese" disabled>放大给对方看</button>
+                        <button type="button" class="big-card-button" id="replay-cantonese" disabled>重播译文</button>
+                        <button type="button" class="big-card-button" id="memo-from-cantonese" disabled>生成办事备忘</button>
+                        <div id="memo-result-from-cantonese" class="memo-result" aria-live="polite"></div>
+                        <div class="audio-result"><span>语音播放</span><div class="waveform" id="waveform" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><audio id="result-audio" aria-label="播放普通话转换结果" controls></audio></div>
+                    </div>
+                </section>
+                <section class="conversion-panel" id="panel-mandarin" hidden>
+                    <div class="input-card">
+                        <div class="card-heading"><h3>普通话语音输入</h3><span>按住说话</span></div>
+                        <p>按住下面的按钮说普通话，松开后自动识别并转换成粤语。</p>
+                        <button type="button" class="hold-button" id="record-mandarin" aria-pressed="false" aria-describedby="record-status-mandarin">按住说普通话</button>
+                        <p id="record-status-mandarin" class="record-status" role="status">按住按钮说话，松手自动转换。</p>
+                        <details class="upload-fallback"><summary>上传已有录音（备用）</summary>
+                            <input type="file" id="audio-file-mandarin" accept="audio/*" aria-describedby="file-name-mandarin"><label class="upload-area" for="audio-file-mandarin"><span class="upload-icon"><img src="/static/icons/control-upload.svg" alt=""></span><strong>点击选择普通话音频文件</strong><span>支持常见音频格式</span></label>
+                            <p id="file-name-mandarin" class="file-name">尚未选择文件</p>
+                            <button class="primary-button" id="convert-audio-mandarin" type="button" disabled>开始语音转换</button><p id="audio-status-mandarin" role="status"></p>
+                        </details>
+                    </div>
+                    <div class="result-card"><h3>转换结果</h3>
+                        <div class="result-item"><span>普通话识别文本</span><p id="recognized-text-mandarin">等待语音识别……</p></div>
+                        <div class="result-item"><span>粤语转换结果</span><p id="translated-text-mandarin">等待语言转换……</p></div>
+                        <button type="button" class="big-card-button" id="show-big-mandarin" disabled>放大给对方看</button>
+                        <button type="button" class="big-card-button" id="replay-mandarin" disabled>重播译文</button>
+                        <button type="button" class="big-card-button" id="memo-from-mandarin" disabled>生成办事备忘</button>
+                        <div id="memo-result-from-mandarin" class="memo-result" aria-live="polite"></div>
+                        <div class="audio-result"><span>语音播放</span><div class="waveform" id="waveform-mandarin" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><audio id="result-audio-mandarin" aria-label="播放粤语转换结果" controls></audio></div>
+                    </div>
+                </section>
+                <button type="button" class="primary-button" id="split-open">面对面上下分屏</button>
+            </section>
+        </section>
+
+        <section class="view" id="view-phrases" aria-label="常用语" hidden>
+            <section class="workspace phrases"><div class="section-heading"><div><h2>六段双语常用语</h2><p>音频已随网页缓存，首次联网打开后可离线点播。</p></div></div>
+                <div id="offline-status" class="offline-status" role="status">正在准备离线音频…</div>
+                <div class="phrase-group"><h3>问路</h3><button type="button" class="phrase-card" data-zh="请问，去长寿路怎么走？" data-yue="唔該，去長壽路點行呀？"><span class="phrase-line"><span class="phrase-lang">普通话</span><span class="phrase-text">请问，去长寿路怎么走？</span></span><span class="phrase-line"><span class="phrase-lang">粤语</span><span class="phrase-text">唔該，去長壽路點行呀？</span></span></button><div class="phrase-voice"><button type="button" class="voice-button local-voice" data-audio="/static/audio/phrase-zh-1.wav">听普通话</button><button type="button" class="voice-button local-voice" data-audio="/static/audio/phrase-1.wav">听粤语</button><span class="phrase-meaning">释义：礼貌询问前往长寿路的路线。</span></div></div>
+                <div class="phrase-group"><h3>社区办事</h3><button type="button" class="phrase-card" data-zh="你好，我想办一张居住证。" data-yue="你好，我想辦張居住證。"><span class="phrase-line"><span class="phrase-lang">普通话</span><span class="phrase-text">你好，我想办一张居住证。</span></span><span class="phrase-line"><span class="phrase-lang">粤语</span><span class="phrase-text">你好，我想辦張居住證。</span></span></button><div class="phrase-voice"><button type="button" class="voice-button local-voice" data-audio="/static/audio/phrase-zh-2.wav">听普通话</button><button type="button" class="voice-button local-voice" data-audio="/static/audio/phrase-2.wav">听粤语</button><span class="phrase-meaning">释义：向社区工作人员说明办事需求。</span></div></div>
+                <div class="phrase-group"><h3>日常交流</h3><button type="button" class="phrase-card" data-zh="今天天气真好，我们出去走走吧。" data-yue="今日天氣咁好，我哋出去行下啦。"><span class="phrase-line"><span class="phrase-lang">普通话</span><span class="phrase-text">今天天气真好，我们出去走走吧。</span></span><span class="phrase-line"><span class="phrase-lang">粤语</span><span class="phrase-text">今日天氣咁好，我哋出去行下啦。</span></span></button><div class="phrase-voice"><button type="button" class="voice-button local-voice" data-audio="/static/audio/phrase-zh-3.wav">听普通话</button><button type="button" class="voice-button local-voice" data-audio="/static/audio/phrase-3.wav">听粤语</button><span class="phrase-meaning">释义：天气好时邀请家人朋友散步。</span></div></div>
+                <div class="phrase-group"><h3>医院沟通</h3><button type="button" class="phrase-card" data-zh="我头晕，想请医生看看。" data-yue="我頭暈，想請醫生睇下。"><span class="phrase-line"><span class="phrase-lang">普通话</span><span class="phrase-text">我头晕，想请医生看看。</span></span><span class="phrase-line"><span class="phrase-lang">粤语</span><span class="phrase-text">我頭暈，想請醫生睇下。</span></span></button><div class="phrase-voice"><button type="button" class="voice-button local-voice" data-audio="/static/audio/phrase-zh-4.wav">听普通话</button><button type="button" class="voice-button local-voice" data-audio="/static/audio/phrase-4.wav">听粤语</button><span class="phrase-meaning">释义：说明头晕症状并请求诊疗。</span></div></div>
+                <div class="phrase-group"><h3>买菜购物</h3><button type="button" class="phrase-card" data-zh="这个多少钱？请帮我称一斤。" data-yue="呢個幾多錢？唔該幫我秤一斤。"><span class="phrase-line"><span class="phrase-lang">普通话</span><span class="phrase-text">这个多少钱？请帮我称一斤。</span></span><span class="phrase-line"><span class="phrase-lang">粤语</span><span class="phrase-text">呢個幾多錢？唔該幫我秤一斤。</span></span></button><div class="phrase-voice"><button type="button" class="voice-button local-voice" data-audio="/static/audio/phrase-zh-5.wav">听普通话</button><button type="button" class="voice-button local-voice" data-audio="/static/audio/phrase-5.wav">听粤语</button><span class="phrase-meaning">释义：询问价格并说明购买分量。</span></div></div>
+                <div class="phrase-group"><h3>出行问路</h3><button type="button" class="phrase-card" data-zh="我应该在哪里下车？到站请告诉我。" data-yue="我應該喺邊度落車？到站請話我知。"><span class="phrase-line"><span class="phrase-lang">普通话</span><span class="phrase-text">我应该在哪里下车？到站请告诉我。</span></span><span class="phrase-line"><span class="phrase-lang">粤语</span><span class="phrase-text">我應該喺邊度落車？到站請話我知。</span></span></button><div class="phrase-voice"><button type="button" class="voice-button local-voice" data-audio="/static/audio/phrase-zh-6.wav">听普通话</button><button type="button" class="voice-button local-voice" data-audio="/static/audio/phrase-6.wav">听粤语</button><span class="phrase-meaning">释义：询问下车站并请求到站提醒。</span></div></div>
+            </section>
+        </section>
+
+        <section class="view" id="view-history" aria-label="历史" hidden>
+            <section id="history" tabindex="-1" class="workspace history">
+                <div class="section-heading"><div><h2>历史记录</h2><p>按日期保存你的真实学习与翻译内容。</p></div></div>
+                <div class="history-tabs" role="tablist" aria-label="记录类型">
+                    <button type="button" class="active" data-history-tab="learning" role="tab" aria-selected="true">学习记录</button>
+                    <button type="button" data-history-tab="translation" role="tab" aria-selected="false">翻译记录</button>
+                </div>
+                <div id="learning-history-panel" role="tabpanel"><div id="learning-history-list"></div><p id="learning-history-empty" class="history-empty-state">还没有学习记录。到「粤学模式」完成一次听音答题，就会记在这里。</p></div>
+                <div id="translation-history-panel" role="tabpanel" hidden><p id="history-empty" class="history-empty-state">还没有翻译记录。完成一次双向语音翻译后，原文和译文会记在这里。</p><ol id="history-list" class="history-list"></ol><button type="button" id="clear-history" hidden>清除翻译记录</button></div>
+            </section>
+        </section>
+
+        <section class="view" id="view-settings" aria-label="我的" hidden><section class="workspace"><h2>我的</h2><p class="settings-hint">设置保存在此浏览器，刷新后仍保留。</p>
+            <fieldset class="font-options"><legend>字号大小</legend><label class="font-choice"><input type="radio" name="font-size" value="standard" checked><span>标准字</span></label><label class="font-choice"><input type="radio" name="font-size" value="large"><span>大字</span></label><label class="font-choice"><input type="radio" name="font-size" value="xlarge"><span>特大字</span></label></fieldset>
+            <label class="setting-row" for="speech-rate">播放语速<select id="speech-rate"><option value="1">正常</option><option value="0.85">稍慢</option><option value="0.7">慢速</option></select></label>
+            <label class="setting-row contrast-choice"><input type="checkbox" id="high-contrast"> 高对比度显示</label>
+            <div class="font-preview"><span class="font-preview-label">预览</span><p>唔該，去長壽路點行呀？今天天气真好。</p></div>
+        </section></section>
+    </main>
+    <footer>咩都通 · 粤语生活与学习助手</footer>
+
+    <div class="big-card" id="big-card" role="dialog" aria-modal="true" aria-labelledby="big-card-title" hidden><div class="big-card-panel"><h2 class="visually-hidden" id="big-card-title">大字卡</h2><button type="button" class="big-card-back" id="big-card-back">← 返回</button><div class="big-card-body" id="big-card-body"></div></div></div>
+    <div class="big-card" id="detail-card" role="dialog" aria-modal="true" aria-labelledby="detail-title" hidden><div class="big-card-panel"><h2 class="visually-hidden" id="detail-title">转换详情</h2><button type="button" class="big-card-back" id="detail-back">← 返回</button><dl class="detail-list" id="detail-body"></dl></div></div>
+    <div class="help-overlay" id="help-overlay" role="dialog" aria-modal="true" aria-label="一键求助" hidden><p>请把这句话给身边的人看</p><span class="help-lang">普通话</span><strong id="help-overlay-text"></strong><span class="help-lang">粤语</span><div class="help-yue-row"><strong class="help-yue" id="help-overlay-yue" lang="yue-Hant"></strong><button type="button" class="help-replay" id="help-yue-play" data-idle-label="朗读粤语" data-companion-hint="朗读粤语，把这句粤语读出来">朗读粤语</button></div><p class="help-yue-note" id="help-yue-note" role="status"></p><button type="button" class="big-card-back" id="help-back">返回首页</button></div>
+    <div class="split-overlay" id="split-overlay" role="dialog" aria-modal="true" aria-label="面对面上下分屏" hidden>
+        <button type="button" class="split-close" id="split-close">返回</button>
+        <div class="split-half split-opposite"><span>对方阅读</span><p id="split-top-text">还没有翻译内容</p><button type="button" id="split-top-replay">重播</button></div>
+        <div class="split-half"><span>自己阅读</span><p id="split-bottom-text">还没有翻译内容</p><button type="button" id="split-bottom-replay">重播</button></div>
+    </div>
+</body>
+</html>
