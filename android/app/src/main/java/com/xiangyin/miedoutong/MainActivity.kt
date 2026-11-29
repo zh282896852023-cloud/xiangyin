@@ -630,7 +630,6 @@ class MainActivity : ModeActivity() {
         lang: String,
         processing: Boolean,
     ) {
-        val hold = Prefs.recordMode(this) == "hold"
         val active = direction == dir
         val title: String
         val sub: String
@@ -640,7 +639,7 @@ class MainActivity : ModeActivity() {
                 sub = "正在识别并生成译文，请稍候"
             }
             recording && active -> {
-                title = if (hold) "松开结束" else "再点一下结束"
+                title = if (tapMode) "再点一下结束" else "松开结束"
                 sub = "正在听，最多 30 秒"
             }
             playState == PlayState.PLAYING && active -> {
@@ -649,8 +648,8 @@ class MainActivity : ModeActivity() {
             }
             else -> {
                 val targetLang = if (dir == "zh2yue") "粤语" else "普通话"
-                title = if (hold) "按住说$lang" else "点按说$lang"
-                sub = if (hold) "松手翻成$targetLang并播放" else "点按结束后翻成$targetLang并播放"
+                title = "按住说$lang"
+                sub = "松手翻成${targetLang}并播放"
             }
         }
         titleTv.text = disp(title)
@@ -1770,11 +1769,7 @@ class MainActivity : ModeActivity() {
         findViewById<TextView>(R.id.tv_translation_hint).text = disp("按住开始录音，松开翻译并播放。")
         findViewById<TextView>(R.id.tv_home_status).text = disp(
             if (homeMode == "learn") {
-                if (Prefs.recordMode(this) == "hold") {
-                    "按住「说普通话」或「说粤语」，松手翻译并播放。"
-                } else {
-                    "点「说普通话」或「说粤语」开始，结束后翻译并播放。"
-                }
+                "按住「说普通话」或「说粤语」，松手翻译并播放。"
             } else {
                 "粤伴生活：第一次轻点录音按钮听提示，第二次按住说话，松开翻译；粤学模式直接按住。"
             }

@@ -27,7 +27,7 @@ class HelpCardActivity : ModeActivity() {
         }
 
         setContentView(R.layout.activity_help_card)
-        BackButton.bind(this, BackButton.Destination.UP)
+        BackButton.bind(this, BackButton.Destination.UP, "返回上一级")
         val scale = Prefs.fontScale(this)
         val contrast = Prefs.highContrast(this)
         player.speechRate = Prefs.speechRate(this)
@@ -48,7 +48,7 @@ class HelpCardActivity : ModeActivity() {
                 if (contrast) setTextColor(android.graphics.Color.BLACK)
             }
         }
-        bindAction(findViewById(R.id.btn_back), "返回", R.raw.prompt_back) {
+        bindAction(findViewById(R.id.btn_back), "返回上一级", R.raw.prompt_back) {
             // 无论来自常用语还是紧急求助，都只结束当前详情并回到来源页。
             finish()
         }
