@@ -639,7 +639,7 @@ class MainActivity : ModeActivity() {
                 sub = "正在识别并生成译文，请稍候"
             }
             recording && active -> {
-                title = "松开结束"
+                title = if (tapMode) "再点一下结束" else "松开结束"
                 sub = "正在听，最多 30 秒"
             }
             playState == PlayState.PLAYING && active -> {

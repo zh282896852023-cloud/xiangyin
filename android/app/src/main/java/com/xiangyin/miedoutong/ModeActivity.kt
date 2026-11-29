@@ -52,7 +52,16 @@ abstract class ModeActivity : Activity() {
             setBackgroundColor(getColor(R.color.app_background))
         }
         // 首页、纸张风场景页和新版西关页面已自带模式按钮，用 showModeBar 关掉全局模式栏避免重复。
-        if (showModeBar) wrapper.addView(buildModeBar())
+        if (showModeBar) {
+            // 公共模式栏只能占内容高度；默认参数在新增品牌栏后会把正文挤成 0 高度。
+            wrapper.addView(
+                buildModeBar(),
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                ),
+            )
+        }
         wrapper.addView(
             content,
             LinearLayout.LayoutParams(
@@ -94,7 +103,7 @@ abstract class ModeActivity : Activity() {
             row,
             LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT,
+                dp(56),
             ),
         )
         // 左上角统一品牌：小羊 Logo + 咩都通（与首页及各功能页品牌栏保持一致）。
@@ -105,7 +114,7 @@ abstract class ModeActivity : Activity() {
             contentDescription = null
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
-        row.addView(logo, LinearLayout.LayoutParams(dp(34), LinearLayout.LayoutParams.WRAP_CONTENT))
+        row.addView(logo, LinearLayout.LayoutParams(dp(34), dp(34)))
         val brand = TextView(this).apply {
             text = ChineseConvert.apply(getString(R.string.app_name), Prefs.script(this@ModeActivity))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f * scale)
