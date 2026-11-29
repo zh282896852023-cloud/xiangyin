@@ -1,0 +1,9 @@
+{
+  "name": "咩都通",
+  "short_name": "咩都通",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f4eddf",
+  "theme_color": "#225a4c",
+  "lang": "zh-CN"
+}
